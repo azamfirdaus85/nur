@@ -1,6 +1,7 @@
-const VER='nurharian-v12';
+const VER='nurharian-v13';
+const AUDIO='nurharian-audio'; // unduhan adzan dari aplikasi; tidak ikut terhapus saat versi naik
 const SHELL=['./','index.html','css/style.css','js/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
-const OPTIONAL=['audio/adzan.mp3','audio/adzan-subuh.mp3','icons/badge-96.png','icons/notif-banner.png'];
+const OPTIONAL=['icons/badge-96.png','icons/notif-banner.png'];
 
 self.addEventListener('install',e=>{
   e.waitUntil((async()=>{
@@ -14,7 +15,7 @@ self.addEventListener('install',e=>{
 self.addEventListener('activate',e=>{
   e.waitUntil((async()=>{
     const ks=await caches.keys();
-    await Promise.all(ks.filter(k=>k!==VER).map(k=>caches.delete(k)));
+    await Promise.all(ks.filter(k=>k!==VER&&k!==AUDIO).map(k=>caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -42,8 +43,13 @@ self.addEventListener('fetch',e=>{
   const url=new URL(req.url);
   if(url.origin!==location.origin)return; // API (aladhan, equran) ditangani aplikasi + localStorage/IndexedDB
   if(url.pathname.includes('/api/'))return; // endpoint server (push) jangan di-cache
+  if(url.searchParams.has('dl'))return; // unduhan adzan dari aplikasi: langsung ke jaringan
   // audio: cache-first (dengan dukungan Range sederhana: simpan respons penuh)
   e.respondWith((async()=>{
+    if(url.pathname.includes('/audio/')){ // adzan yang sudah diunduh: langsung dari cache, tanpa cek jaringan
+      const ah=await caches.match(req,{ignoreSearch:true});
+      if(ah)return req.headers.has('range')?rangeResponse(req,ah):ah;
+    }
     const c=await caches.open(VER);
     const hit=await c.match(req,{ignoreSearch:true});
     const net=fetch(req).then(r=>{if(r&&r.ok&&r.status===200)c.put(req,r.clone());return r}).catch(()=>null);

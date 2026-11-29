@@ -249,10 +249,10 @@ function adzanFile(k){return k==='Fajr'?'audio/adzan-subuh.mp3':'audio/adzan.mp3
 function playAdzan(k){
   stopAdzan();lastAdz=Date.now();
   const f=adzanFile(k);
-  adz=new Audio(f);
+  adz=new Audio(f);adz.preload='auto';
   adz.onplay=()=>{$('#stopAdzanBar').hidden=false};
   adz.onended=()=>{$('#stopAdzanBar').hidden=true};
-  adz.onerror=()=>{$('#stopAdzanBar').hidden=true;beep();toast('File '+f+' tidak ditemukan atau tidak bisa diputar. Memakai bunyi beep.')};
+  adz.onerror=()=>{$('#stopAdzanBar').hidden=true;beep();toast('Adzan tidak bisa diputar. Unduh file adzan dulu (kartu "Unduh adzan" di Beranda). Memakai bunyi beep.')};
   adz.play().catch(e=>{
     // hanya izin suara yang ditolak yang dianggap 'ditahan browser'; file hilang/rusak ditangani onerror di atas
     if(e&&e.name==='NotAllowedError'){$('#stopAdzanBar').hidden=true;beep();toast('Browser menahan suara. Ketuk "Tes adzan" sekali agar adzan boleh berbunyi.')}
@@ -262,6 +262,114 @@ function stopAdzan(){if(adz){adz.pause();adz=null}$('#stopAdzanBar').hidden=true
 $('#stopAdzan').onclick=stopAdzan;
 $('#testAdzan').onclick=()=>playAdzan('Dhuhr');
 {const b=$('#testAdzanSubuh');if(b)b.onclick=()=>playAdzan('Fajr')}
+
+/* ================= Unduh adzan (tersimpan di perangkat) ================= */
+const ADZ_CACHE='nurharian-audio';
+const ADZ_FILES=[
+  {url:'audio/adzan.mp3',name:'Adzan (Dzuhur, Ashar, Maghrib, Isya)'},
+  {url:'audio/adzan-subuh.mp3',name:'Adzan Subuh'}
+];
+const adzSt={};ADZ_FILES.forEach(f=>adzSt[f.url]={state:'none'});
+const cacheOK='caches' in window;
+const fmtMB=b=>(b/1048576).toFixed(1).replace('.',',')+' MB';
+const audioOK=r=>r&&r.ok&&/audio|mpeg|octet/i.test(r.headers.get('content-type')||'');
+
+async function adzCheck(f){
+  if(!cacheOK)return {state:'none'};
+  try{
+    const c=await caches.open(ADZ_CACHE);
+    let r=await c.match(f.url);
+    if(!r){ // pindahkan dari cache bawaan service worker (jika ada) ke penyimpanan tetap
+      const o=await caches.match(f.url,{ignoreSearch:true});
+      if(audioOK(o)){await c.put(f.url,o.clone());r=o}
+    }
+    if(audioOK(r)){const b=await r.clone().blob();if(b.size>20000)return {state:'ready',size:b.size}}
+  }catch(e){}
+  return {state:'none'};
+}
+async function adzDownload(f){
+  const s=adzSt[f.url];
+  if(s.state==='busy')return;
+  if(!cacheOK){toast('Browser ini belum mendukung penyimpanan offline.');return}
+  if(!navigator.onLine){toast('Perlu internet untuk mengunduh adzan.');return}
+  const ctl=new AbortController();
+  Object.assign(s,{state:'busy',pct:0,got:0,total:0,ctl,msg:''});adzRender();
+  try{
+    const r=await fetch(f.url+'?dl='+Date.now(),{signal:ctl.signal,cache:'no-store'});
+    if(!audioOK(r))throw new Error('File tidak ditemukan di server');
+    const total=+r.headers.get('content-length')||0;
+    s.total=total;
+    const chunks=[];let got=0;
+    if(r.body&&r.body.getReader){
+      const rd=r.body.getReader();
+      for(;;){
+        const {done,value}=await rd.read();
+        if(done)break;
+        chunks.push(value);got+=value.length;
+        s.got=got;s.pct=total?Math.min(99,Math.round(got/total*100)):0;
+        adzRender();
+      }
+    }else{const b=await r.blob();chunks.push(b);got=b.size;s.got=got}
+    const blob=new Blob(chunks,{type:'audio/mpeg'});
+    if(blob.size<20000)throw new Error('File rusak atau terlalu kecil');
+    const c=await caches.open(ADZ_CACHE);
+    await c.put(f.url,new Response(blob,{status:200,headers:{'Content-Type':'audio/mpeg','Content-Length':String(blob.size)}}));
+    Object.assign(s,{state:'ready',size:blob.size,pct:100});
+    try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(_){}
+    toast(f.name+' tersimpan di perangkat.');
+  }catch(e){
+    if(e&&e.name==='AbortError')Object.assign(s,{state:'none',msg:'Dibatalkan'});
+    else Object.assign(s,{state:'err',msg:(e&&e.message)||'Gagal mengunduh'});
+  }
+  s.ctl=null;adzRender();
+}
+async function adzRemove(f){
+  try{for(const n of await caches.keys()){const c=await caches.open(n);await c.delete(f.url,{ignoreSearch:true})}}catch(e){}
+  adzSt[f.url]={state:'none'};adzRender();toast('Unduhan dihapus.');
+}
+function adzRender(){
+  const box=$('#adzanDl');if(!box)return;
+  const st=ADZ_FILES.map(f=>adzSt[f.url]);
+  const ready=st.filter(s=>s.state==='ready').length,busy=st.some(s=>s.state==='busy');
+  const rows=ADZ_FILES.map((f,i)=>{
+    const s=st[i];let txt,btn,bar='';
+    if(s.state==='busy'){
+      txt=s.total?`Mengunduh… ${s.pct}% · ${fmtMB(s.got)} / ${fmtMB(s.total)}`:`Mengunduh… ${fmtMB(s.got)}`;
+      btn=`<button class="btn ghost sm" data-a="cancel" data-u="${f.url}">Batal</button>`;
+      if(s.total)bar=`<div class="bar"><i style="width:${s.pct}%"></i></div>`;
+    }else if(s.state==='ready'){
+      txt=`✅ Tersimpan di perangkat · ${fmtMB(s.size)}`;
+      btn=`<button class="btn ghost sm" data-a="del" data-u="${f.url}">Hapus</button>`;
+    }else if(s.state==='err'){
+      txt=`⚠️ ${esc(s.msg)}`;
+      btn=`<button class="btn sm" data-a="dl" data-u="${f.url}">Coba lagi</button>`;
+    }else{
+      txt=esc(s.msg||'Belum diunduh');
+      btn=`<button class="btn sm" data-a="dl" data-u="${f.url}">⬇ Unduh</button>`;
+    }
+    return `<div style="margin-top:12px"><div class="card-h"><div><b>${esc(f.name)}</b><div class="mut small">${txt}</div></div>${btn}</div>${bar}</div>`;
+  }).join('');
+  const all=(ready<ADZ_FILES.length&&!busy)?`<div class="flex mt"><button class="btn sm" data-a="all">⬇ Unduh semua</button></div>`:'';
+  box.innerHTML=`<div class="card-h"><b>📥 Unduh adzan</b><span class="mut small">${ready}/${ADZ_FILES.length} siap</span></div>
+    <p class="mut small">Unduh sekali, lalu adzan langsung terputar tanpa loading dan tetap bisa dipakai saat offline.</p>${rows}${all}`;
+}
+{
+  const anchor=$('#testAdzan')&&$('#testAdzan').closest('.card');
+  if(anchor){
+    const box=document.createElement('div');box.className='card';box.id='adzanDl';
+    anchor.after(box);
+    box.onclick=async e=>{
+      const b=e.target.closest('button[data-a]');if(!b)return;
+      const a=b.dataset.a,f=ADZ_FILES.find(x=>x.url===b.dataset.u);
+      if(a==='dl')adzDownload(f);
+      else if(a==='cancel'){const s=adzSt[f.url];if(s.ctl)s.ctl.abort()}
+      else if(a==='del')adzRemove(f);
+      else if(a==='all'){for(const x of ADZ_FILES)if(adzSt[x.url].state!=='ready')await adzDownload(x)}
+    };
+    adzRender();
+    Promise.all(ADZ_FILES.map(async f=>{adzSt[f.url]=await adzCheck(f)})).then(adzRender);
+  }
+}
 
 $('#remind').checked=ls.get('remind',false);
 $('#adzan').checked=ls.get('adzan',false);
