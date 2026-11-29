@@ -191,19 +191,21 @@ function tick(){
     const t=times[PKEY[i]],id=ymd(t)+PKEY[i];
     if(now>=t&&now-t<90000&&!fired[id]){
       fired[id]=1;
-      {const m=nowMsg(i,t.getDay()===5,ls.get('place',place).name?place.name:'');notify(m.title,m.body,`sholat-${PKEY[i]}-now`);}
+      {const m=nowMsg(i,t.getDay()===5,ls.get('place',place).name?place.name:'');notify(m.title,m.body,`sholat-${ymd(t)}-${PKEY[i]}-now`);}
       if($('#adzan').checked&&i!==undefined&&PKEY[i]!=='Sunrise')playAdzan();
       renderTimes();
     }
     if(pre>0&&now<t&&t-now<=pre*60000&&!fired[id+'p']){
       fired[id+'p']=1;
-      notify(`${pre%60===0?pre/60+' jam':pre+' menit'} lagi ${PR[i]}`,`Bersiaplah, waktu ${PR[i]} sebentar lagi masuk.`,`sholat-${PKEY[i]}-pre`);
+      {const p=preMsg(i,pre);notify(p.title,p.body,`sholat-${ymd(t)}-${PKEY[i]}-pre`);}
     }
   }
 }
 setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 
+const ICO = ['🌅', '☀️', '🌤️', '🌇', '🌙'];
+const ARB = ['ٱلصَّلَاةُ خَيْرٌ مِّنَ ٱلنَّوْمِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ'];
 const REM = [
   'Dua rakaat sebelum Subuh lebih baik daripada dunia dan seisinya. (HR. Muslim)',
   'Sempatkan sejenak rehat dari kesibukan, tunaikan sholat tepat waktu.',
@@ -215,15 +217,21 @@ const JUMAT = 'Sholat lima waktu, Jumat ke Jumat, dan Ramadhan ke Ramadhan adala
 function nowMsg(i, friday, name) {
   const jumat = friday && i === 1;
   return {
-    title: jumat ? 'Waktunya Sholat Jumat' : 'Waktunya Sholat ' + PR[i],
-    body: (jumat ? JUMAT : REM[i]) + (name ? `\nWilayah ${name}` : '')
+    title: jumat ? '🕌 Waktunya Sholat Jumat' : ICO[i] + ' Waktunya Sholat ' + PR[i],
+    body: (jumat ? 'جُمُعَةٌ مُبَارَكَةٌ' : ARB[i]) + '\n' + (jumat ? JUMAT : REM[i]) + (name ? `\n📍 ${name}` : '')
+  };
+}
+function preMsg(i, pre) {
+  return {
+    title: `⏳ ${pre % 60 === 0 ? (pre / 60) + ' jam' : pre + ' menit'} lagi ${PR[i]}`,
+    body: `Bersiaplah, ambil wudhu dan siapkan diri. Waktu ${PR[i]} sebentar lagi masuk. 🤲`
   };
 }
 async function notify(title,body,tag){
   if(!ls.get('remind',false)||!('Notification' in window)||Notification.permission!=='granted')return;
   try{
     const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
-    if(reg)await reg.showNotification(title,{body,icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:tag||'sholat',vibrate:[200,100,200]});
+    if(reg)await reg.showNotification(title,{body,icon:'icons/icon-192.png',badge:'icons/badge-96.png',image:/-now$/.test(tag||'')?'icons/notif-banner.png':undefined,tag:tag||'sholat',renotify:true,requireInteraction:/-now$/.test(tag||''),timestamp:Date.now(),vibrate:[200,100,200]});
     else new Notification(title,{body,icon:'icons/icon-192.png'});
   }catch(e){try{new Notification(title,{body})}catch(_){}}
 }

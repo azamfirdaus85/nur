@@ -1,6 +1,6 @@
-const VER='nurharian-v7';
+const VER='nurharian-v9';
 const SHELL=['./','index.html','css/style.css','js/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
-const OPTIONAL=['audio/adzan.mp3'];
+const OPTIONAL=['audio/adzan.mp3','icons/badge-96.png','icons/notif-banner.png'];
 
 self.addEventListener('install',e=>{
   e.waitUntil((async()=>{
@@ -45,8 +45,12 @@ self.addEventListener('push',e=>{
   e.waitUntil(self.registration.showNotification(d.title||'Nur Harian',{
     body:d.body||'',
     icon:'icons/icon-192.png',
-    badge:'icons/icon-192.png',
+    badge:'icons/badge-96.png',
+    image:d.image||undefined,
     tag:d.tag||'sholat',
+    renotify:true,
+    requireInteraction:!!d.sticky,
+    timestamp:d.t||Date.now(),
     vibrate:[200,100,200],
     data:{adzan:!!d.adzan,t:d.t||Date.now()}
   }));

@@ -3,6 +3,8 @@ const { getDb, init, setupVapid, webpush } = require('./_lib');
 
 const PR = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya'];
 const PK = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+const ICO = ['🌅', '☀️', '🌤️', '🌇', '🌙'];
+const ARB = ['ٱلصَّلَاةُ خَيْرٌ مِّنَ ٱلنَّوْمِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ'];
 const REM = [
   'Dua rakaat sebelum Subuh lebih baik daripada dunia dan seisinya. (HR. Muslim)',
   'Sempatkan sejenak rehat dari kesibukan, tunaikan sholat tepat waktu.',
@@ -14,8 +16,14 @@ const JUMAT = 'Sholat lima waktu, Jumat ke Jumat, dan Ramadhan ke Ramadhan adala
 function nowMsg(i, friday, name) {
   const jumat = friday && i === 1;
   return {
-    title: jumat ? 'Waktunya Sholat Jumat' : 'Waktunya Sholat ' + PR[i],
-    body: (jumat ? JUMAT : REM[i]) + (name ? `\nWilayah ${name}` : '')
+    title: jumat ? '🕌 Waktunya Sholat Jumat' : ICO[i] + ' Waktunya Sholat ' + PR[i],
+    body: (jumat ? 'جُمُعَةٌ مُبَارَكَةٌ' : ARB[i]) + '\n' + (jumat ? JUMAT : REM[i]) + (name ? `\n📍 ${name}` : '')
+  };
+}
+function preMsg(i, pre) {
+  return {
+    title: `⏳ ${pre % 60 === 0 ? (pre / 60) + ' jam' : pre + ' menit'} lagi ${PR[i]}`,
+    body: `Bersiaplah, ambil wudhu dan siapkan diri. Waktu ${PR[i]} sebentar lagi masuk. 🤲`
   };
 }
 const WINDOW = 8; // menit toleransi keterlambatan pemanggil cron
@@ -108,9 +116,10 @@ module.exports = async (req, res) => {
       if (!ins.rowsAffected) return 'dup';
       const friday = new Date(date + 'T00:00:00Z').getUTCDay() === 5;
       const m = nowMsg(i, friday, r.name);
+      const p = preMsg(i, r.pre);
       const payload = kind === 'now'
-        ? { title: m.title, body: m.body, tag: `sholat-${PK[i]}-now`, adzan: !!r.adzan, t: Date.now() }
-        : { title: `${r.pre % 60 === 0 ? (r.pre / 60) + ' jam' : r.pre + ' menit'} lagi ${PR[i]}`, body: `Bersiaplah, waktu ${PR[i]} sebentar lagi masuk.`, tag: `sholat-${PK[i]}-pre`, adzan: false, t: Date.now() };
+        ? { title: m.title, body: m.body, tag: `sholat-${date}-${PK[i]}-now`, sticky: true, image: 'icons/notif-banner.png', adzan: !!r.adzan, t: Date.now() }
+        : { title: p.title, body: p.body, tag: `sholat-${date}-${PK[i]}-pre`, adzan: false, t: Date.now() };
       try {
         await webpush.sendNotification(JSON.parse(r.sub), JSON.stringify(payload), { TTL: 900, urgency: 'high' });
         return 'sent';
