@@ -1,4 +1,4 @@
-const VER='nurharian-v11';
+const VER='nurharian-v12';
 const SHELL=['./','index.html','css/style.css','js/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 const OPTIONAL=['audio/adzan.mp3','audio/adzan-subuh.mp3','icons/badge-96.png','icons/notif-banner.png'];
 
@@ -19,6 +19,23 @@ self.addEventListener('activate',e=>{
   })());
 });
 
+// Safari/iPhone meminta audio per potongan (Range); jawab dengan 206 dari berkas yang sudah di-cache
+async function rangeResponse(req,res){
+  const range=req.headers.get('range');
+  const m=range&&/bytes=(\d*)-(\d*)/.exec(range);
+  if(!m)return res;
+  const buf=await res.arrayBuffer(),size=buf.byteLength;
+  let s=m[1]===''?size-(+m[2]):+m[1];
+  let en=(m[1]!==''&&m[2]!=='')?+m[2]:size-1;
+  s=Math.max(0,Math.min(s,size-1));en=Math.max(s,Math.min(en,size-1));
+  return new Response(buf.slice(s,en+1),{status:206,statusText:'Partial Content',headers:{
+    'Content-Type':res.headers.get('Content-Type')||'audio/mpeg',
+    'Content-Range':`bytes ${s}-${en}/${size}`,
+    'Content-Length':String(en-s+1),
+    'Accept-Ranges':'bytes'
+  }});
+}
+
 self.addEventListener('fetch',e=>{
   const req=e.request;
   if(req.method!=='GET')return;
@@ -30,7 +47,7 @@ self.addEventListener('fetch',e=>{
     const c=await caches.open(VER);
     const hit=await c.match(req,{ignoreSearch:true});
     const net=fetch(req).then(r=>{if(r&&r.ok&&r.status===200)c.put(req,r.clone());return r}).catch(()=>null);
-    if(hit){e.waitUntil(net);return hit}
+    if(hit){e.waitUntil(net);return req.headers.has('range')?rangeResponse(req,hit):hit}
     const r=await net;
     if(r)return r;
     if(req.mode==='navigate')return (await c.match('index.html'))||Response.error();

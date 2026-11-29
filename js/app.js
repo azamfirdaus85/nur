@@ -252,8 +252,11 @@ function playAdzan(k){
   adz=new Audio(f);
   adz.onplay=()=>{$('#stopAdzanBar').hidden=false};
   adz.onended=()=>{$('#stopAdzanBar').hidden=true};
-  adz.onerror=()=>{$('#stopAdzanBar').hidden=true;beep();toast('File '+f+' belum ada. Menggunakan bunyi beep.')};
-  adz.play().catch(()=>{$('#stopAdzanBar').hidden=true;beep();toast('Browser menahan suara. Ketuk "Tes adzan" sekali agar adzan boleh berbunyi.')});
+  adz.onerror=()=>{$('#stopAdzanBar').hidden=true;beep();toast('File '+f+' tidak ditemukan atau tidak bisa diputar. Memakai bunyi beep.')};
+  adz.play().catch(e=>{
+    // hanya izin suara yang ditolak yang dianggap 'ditahan browser'; file hilang/rusak ditangani onerror di atas
+    if(e&&e.name==='NotAllowedError'){$('#stopAdzanBar').hidden=true;beep();toast('Browser menahan suara. Ketuk "Tes adzan" sekali agar adzan boleh berbunyi.')}
+  });
 }
 function stopAdzan(){if(adz){adz.pause();adz=null}$('#stopAdzanBar').hidden=true}
 $('#stopAdzan').onclick=stopAdzan;
