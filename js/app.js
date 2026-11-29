@@ -12,6 +12,8 @@ const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtLong=d=>d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const fmtHM=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const LN=NATIVE?window.Capacitor.Plugins.LocalNotifications:null;
 function toast(msg){
   let t=$('#toast');
   if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}
@@ -192,7 +194,7 @@ function tick(){
     if(now>=t&&now-t<90000&&!fired[id]){
       fired[id]=1;
       {const m=nowMsg(i,t.getDay()===5,ls.get('place',place).name?place.name:'');notify(m.title,m.body,`sholat-${ymd(t)}-${PKEY[i]}-now`);}
-      if($('#adzan').checked&&i!==undefined&&PKEY[i]!=='Sunrise')playAdzan(PKEY[i]);
+      if(!NATIVE&&$('#adzan').checked&&i!==undefined&&PKEY[i]!=='Sunrise')playAdzan(PKEY[i]);
       renderTimes();
     }
     if(pre>0&&now<t&&t-now<=pre*60000&&!fired[id+'p']){
@@ -228,6 +230,7 @@ function preMsg(i, pre) {
   };
 }
 async function notify(title,body,tag){
+  if(NATIVE)return;
   if(!ls.get('remind',false)||!('Notification' in window)||Notification.permission!=='granted')return;
   try{
     const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
@@ -355,7 +358,7 @@ function adzRender(){
 }
 {
   const anchor=$('#testAdzan')&&$('#testAdzan').closest('.card');
-  if(anchor){
+  if(anchor&&!NATIVE){
     const box=document.createElement('div');box.className='card';box.id='adzanDl';
     anchor.after(box);
     box.onclick=async e=>{
@@ -375,14 +378,72 @@ $('#remind').checked=ls.get('remind',false);
 $('#adzan').checked=ls.get('adzan',false);
 $('#pre').value=String(ls.get('pre',0));
 $('#remind').onchange=async e=>{
+  if(NATIVE){ls.set('remind',e.target.checked);schedNative();return}
   if(e.target.checked){
     if(!('Notification' in window)){toast('Browser tidak mendukung notifikasi.');e.target.checked=false}
     else if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){toast('Izin notifikasi ditolak.');e.target.checked=false}
   }
   ls.set('remind',e.target.checked);
 };
-$('#adzan').onchange=e=>{ls.set('adzan',e.target.checked);if(e.target.checked)toast('Adzan diputar saat waktu sholat tiba jika aplikasi terbuka, atau saat Anda mengetuk notifikasi.');syncPush()};
+$('#adzan').onchange=e=>{ls.set('adzan',e.target.checked);if(e.target.checked)toast(NATIVE?'Adzan akan berbunyi lewat alarm saat waktu sholat tiba, walau aplikasi tertutup.':'Adzan diputar saat waktu sholat tiba jika aplikasi terbuka, atau saat Anda mengetuk notifikasi.');syncPush()};
 $('#pre').onchange=e=>{ls.set('pre',+e.target.value);syncPush()};
+
+
+/* ================= Android (Capacitor): alarm lokal, jalan saat aplikasi tertutup & offline ================= */
+let schedT=null;
+function schedNative(){if(!NATIVE)return;clearTimeout(schedT);schedT=setTimeout(nativeSchedule,1200)}
+async function nativeChannels(){
+  const mk=(id,name,sound)=>LN.createChannel(Object.assign({id,name,description:name,importance:5,visibility:1,vibration:true,lights:true},sound?{sound}:{}));
+  await mk('adzan','Adzan (Dzuhur, Ashar, Maghrib, Isya)','adzan.mp3');
+  await mk('adzan_subuh','Adzan Subuh','adzan_subuh.mp3');
+  await mk('sholat','Pengingat waktu sholat');
+  await mk('pengingat','Pengingat sebelum sholat');
+}
+async function nativeSchedule(){
+  if(!LN||!place)return;
+  try{
+    const pend=await LN.getPending();
+    if(pend.notifications.length)await LN.cancel({notifications:pend.notifications.map(n=>({id:n.id}))});
+    const withAdzan=ls.get('adzan',false);
+    if(!ls.get('remind',false)&&!withAdzan)return;
+    let perm=await LN.checkPermissions();
+    if(perm.display!=='granted')perm=await LN.requestPermissions();
+    if(perm.display!=='granted'){toast('Izin notifikasi belum diberikan. Aktifkan di Pengaturan Android > Aplikasi > Nur Harian.');return}
+    try{ // Android 12+: alarm tepat waktu perlu izin "Alarm & pengingat"
+      const ex=await LN.checkExactNotificationSetting();
+      if(ex.exact_alarm!=='granted'&&!ls.get('exactAsked',false)){
+        ls.set('exactAsked',true);
+        toast('Izinkan "Alarm & pengingat" untuk Nur Harian agar adzan tepat waktu.');
+        await LN.changeExactNotificationSetting();
+      }
+    }catch(_){}
+    await nativeChannels();
+    const now=new Date(),pre=+ls.get('pre',0),name=place.name,list=[];
+    for(let d=0;d<14;d++){
+      const day=addDays(now,d);
+      let md;try{md=await monthData(day.getFullYear(),day.getMonth()+1)}catch(e){continue}
+      const x=md[day.getDate()-1];if(!x)continue;
+      const T=toTimes(x,day),dayId=Number(ymd(day).replace(/-/g,''));
+      for(let i=0;i<5;i++){
+        const t=T[PKEY[i]],base=dayId*100+i*10;
+        if(pre>0){
+          const pt=new Date(t.getTime()-pre*60000);
+          if(pt>now){const p=preMsg(i,pre);list.push({id:base+1,title:p.title,body:p.body,largeBody:p.body,channelId:'pengingat',schedule:{at:pt,allowWhileIdle:true},extra:{k:PKEY[i],kind:'pre'}})}
+        }
+        if(t>now){
+          const m=nowMsg(i,t.getDay()===5,name);
+          list.push({id:base,title:m.title,body:m.body,largeBody:m.body,channelId:withAdzan?(PKEY[i]==='Fajr'?'adzan_subuh':'adzan'):'sholat',schedule:{at:t,allowWhileIdle:true},extra:{k:PKEY[i],kind:'now'}});
+        }
+      }
+    }
+    if(list.length)await LN.schedule({notifications:list});
+  }catch(e){}
+}
+if(NATIVE){
+  const pr=$('#push');if(pr&&pr.closest('.sw'))pr.closest('.sw').hidden=true; // Web Push tidak dipakai di aplikasi Android
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedNative()});
+  schedNative();
+}
 
 /* ================= Web Push (dari server) ================= */
 const pushOK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
@@ -408,6 +469,7 @@ async function pushSend(sub){
 }
 let pushT=null;
 function syncPush(){
+  schedNative();
   clearTimeout(pushT);
   pushT=setTimeout(async()=>{
     if(!pushOK||!ls.get('push',false)||!placeTz||!navigator.onLine||Notification.permission!=='granted')return;
@@ -773,7 +835,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('#i
 $('#installBtn').onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$('#installBtn').hidden=true};
 window.addEventListener('appinstalled',()=>{$('#installBtn').hidden=true;toast('Aplikasi terpasang.')});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  if(!NATIVE)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 
 /* ================= Mulai ================= */

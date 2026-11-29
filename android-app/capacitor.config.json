@@ -1,0 +1,7 @@
+{
+  "appId": "id.nurharian.app",
+  "appName": "Nur Harian",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0B5D4B" },
+  "plugins": { "LocalNotifications": { "iconColor": "#0E8A68" } }
+}
