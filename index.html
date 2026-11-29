@@ -13,6 +13,24 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div id="splash" role="status" aria-label="Memuat Nur Harian">
+  <p class="sp-bis" lang="ar" dir="rtl">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>
+  <div class="sp-logo">
+    <svg viewBox="0 0 128 128" aria-hidden="true">
+      <defs>
+        <linearGradient id="spg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF1BF"/><stop offset="1" stop-color="#D4A93C"/></linearGradient>
+        <mask id="spm"><rect width="128" height="128" fill="#fff"/><circle cx="72" cy="58" r="26" fill="#000"/></mask>
+      </defs>
+      <polygon class="sp-star" points="64.0,4.0 80.8,23.3 106.4,21.6 104.7,47.2 124.0,64.0 104.7,80.8 106.4,106.4 80.8,104.7 64.0,124.0 47.2,104.7 21.6,106.4 23.3,80.8 4.0,64.0 23.3,47.2 21.6,21.6 47.2,23.3" fill="none" stroke="#E7C873" stroke-width="1.4" opacity=".75"/>
+      <circle cx="64" cy="64" r="46" fill="none" stroke="#E7C873" stroke-opacity=".35"/>
+      <circle cx="58" cy="66" r="30" fill="url(#spg)" mask="url(#spm)"/>
+      <polygon points="86,40 88.4,47.2 96,47.2 89.8,51.6 92.2,58.8 86,54.4 79.8,58.8 82.2,51.6 76,47.2 83.6,47.2" fill="#FFF1BF"/>
+    </svg>
+  </div>
+  <h1 class="sp-name">Nur Harian</h1>
+  <p class="sp-tag">Teman ibadah harian</p>
+  <div class="sp-bar"><i></i></div>
+</div>
 <div class="app">
 
   <nav class="nav" id="nav">
@@ -211,5 +229,18 @@
   </div>
 </div>
 <script src="js/app.js"></script>
+<script>
+(function(){
+  var s=document.getElementById('splash');if(!s)return;
+  var t0=Date.now(),done=false;
+  function hide(){
+    if(done)return;done=true;
+    var wait=Math.max(0,1600-(Date.now()-t0));
+    setTimeout(function(){s.classList.add('out');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},700)},wait);
+  }
+  if(document.readyState==='complete')hide();else window.addEventListener('load',hide);
+  setTimeout(hide,5000);
+})();
+</script>
 </body>
 </html>

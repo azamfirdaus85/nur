@@ -1,4 +1,4 @@
-const VER='nurharian-v9';
+const VER='nurharian-v10';
 const SHELL=['./','index.html','css/style.css','js/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 const OPTIONAL=['audio/adzan.mp3','icons/badge-96.png','icons/notif-banner.png'];
 
