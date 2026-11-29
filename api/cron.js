@@ -118,7 +118,7 @@ module.exports = async (req, res) => {
       const m = nowMsg(i, friday, r.name);
       const p = preMsg(i, r.pre);
       const payload = kind === 'now'
-        ? { title: m.title, body: m.body, tag: `sholat-${date}-${PK[i]}-now`, sticky: true, image: 'icons/notif-banner.png', adzan: !!r.adzan, t: Date.now() }
+        ? { title: m.title, body: m.body, tag: `sholat-${date}-${PK[i]}-now`, sticky: true, image: 'icons/notif-banner.png', adzan: !!r.adzan, k: PK[i], t: Date.now() }
         : { title: p.title, body: p.body, tag: `sholat-${date}-${PK[i]}-pre`, adzan: false, t: Date.now() };
       try {
         await webpush.sendNotification(JSON.parse(r.sub), JSON.stringify(payload), { TTL: 900, urgency: 'high' });

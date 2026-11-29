@@ -192,7 +192,7 @@ function tick(){
     if(now>=t&&now-t<90000&&!fired[id]){
       fired[id]=1;
       {const m=nowMsg(i,t.getDay()===5,ls.get('place',place).name?place.name:'');notify(m.title,m.body,`sholat-${ymd(t)}-${PKEY[i]}-now`);}
-      if($('#adzan').checked&&i!==undefined&&PKEY[i]!=='Sunrise')playAdzan();
+      if($('#adzan').checked&&i!==undefined&&PKEY[i]!=='Sunrise')playAdzan(PKEY[i]);
       renderTimes();
     }
     if(pre>0&&now<t&&t-now<=pre*60000&&!fired[id+'p']){
@@ -244,17 +244,21 @@ function beep(){
   }catch(e){}
 }
 let lastAdz=0;
-function playAdzan(){
+// Subuh memakai rekaman tersendiri; sholat lain memakai audio/adzan.mp3
+function adzanFile(k){return k==='Fajr'?'audio/adzan-subuh.mp3':'audio/adzan.mp3'}
+function playAdzan(k){
   stopAdzan();lastAdz=Date.now();
-  adz=new Audio('audio/adzan.mp3');
+  const f=adzanFile(k);
+  adz=new Audio(f);
   adz.onplay=()=>{$('#stopAdzanBar').hidden=false};
   adz.onended=()=>{$('#stopAdzanBar').hidden=true};
-  adz.onerror=()=>{$('#stopAdzanBar').hidden=true;beep();toast('File audio/adzan.mp3 belum ada. Menggunakan bunyi beep.')};
+  adz.onerror=()=>{$('#stopAdzanBar').hidden=true;beep();toast('File '+f+' belum ada. Menggunakan bunyi beep.')};
   adz.play().catch(()=>{$('#stopAdzanBar').hidden=true;beep();toast('Browser menahan suara. Ketuk "Tes adzan" sekali agar adzan boleh berbunyi.')});
 }
 function stopAdzan(){if(adz){adz.pause();adz=null}$('#stopAdzanBar').hidden=true}
 $('#stopAdzan').onclick=stopAdzan;
-$('#testAdzan').onclick=playAdzan;
+$('#testAdzan').onclick=()=>playAdzan('Dhuhr');
+{const b=$('#testAdzanSubuh');if(b)b.onclick=()=>playAdzan('Fajr')}
 
 $('#remind').checked=ls.get('remind',false);
 $('#adzan').checked=ls.get('adzan',false);
@@ -322,17 +326,17 @@ $('#push').onchange=async e=>{
     toast('Gagal mengaktifkan: '+(err&&err.message?err.message:'coba lagi'));
   }
 };
-function adzanFromPush(t){
+function adzanFromPush(t,k){
   if(!$('#adzan').checked||!t||Date.now()-t>15*60000||Date.now()-lastAdz<5*60000)return;
-  playAdzan();
+  playAdzan(k);
 }
-if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='play-adzan')adzanFromPush(e.data.t)});
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='play-adzan')adzanFromPush(e.data.t,e.data.k)});
 {
   const q=new URLSearchParams(location.search);
   if(q.get('adzan')==='1'){
-    const t=+q.get('t');
+    const t=+q.get('t'),k=q.get('k')||'';
     history.replaceState(null,'',location.pathname+location.hash);
-    setTimeout(()=>adzanFromPush(t),500);
+    setTimeout(()=>adzanFromPush(t,k),500);
   }
 }
 

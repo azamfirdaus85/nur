@@ -1,6 +1,6 @@
-const VER='nurharian-v10';
+const VER='nurharian-v11';
 const SHELL=['./','index.html','css/style.css','js/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
-const OPTIONAL=['audio/adzan.mp3','icons/badge-96.png','icons/notif-banner.png'];
+const OPTIONAL=['audio/adzan.mp3','audio/adzan-subuh.mp3','icons/badge-96.png','icons/notif-banner.png'];
 
 self.addEventListener('install',e=>{
   e.waitUntil((async()=>{
@@ -52,7 +52,7 @@ self.addEventListener('push',e=>{
     requireInteraction:!!d.sticky,
     timestamp:d.t||Date.now(),
     vibrate:[200,100,200],
-    data:{adzan:!!d.adzan,t:d.t||Date.now()}
+    data:{adzan:!!d.adzan,t:d.t||Date.now(),k:d.k||''}
   }));
 });
 
@@ -64,9 +64,9 @@ self.addEventListener('notificationclick',e=>{
     if(all.length){
       const c=all[0];
       try{await c.focus()}catch(_){}
-      if(data.adzan)c.postMessage({type:'play-adzan',t:data.t});
+      if(data.adzan)c.postMessage({type:'play-adzan',t:data.t,k:data.k});
       return;
     }
-    return clients.openWindow(data.adzan?`./?adzan=1&t=${data.t}`:'./');
+    return clients.openWindow(data.adzan?`./?adzan=1&t=${data.t}&k=${encodeURIComponent(data.k||'')}`:'./');
   })());
 });
