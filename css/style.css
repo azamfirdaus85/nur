@@ -2,6 +2,8 @@
 
 /* ============ Token warna ============ */
 :root{
+  color-scheme:light;
+  --on-pri:#fff;--ar:var(--pri-d);--wajib:#8A6A12;--track:#C6DBD1;
   --bg:#F7FBF9;--card:#FFFFFF;--ink:#0F2B24;--mut:#587369;
   --pri:#0E8A68;--pri-d:#075A47;--pri-l:#E3F5ED;--gold:#C49A2F;--gold-l:#F8F0D3;--amber:#C49A2F;
   --line:#E0EEE8;--danger:#B3453A;
@@ -12,6 +14,9 @@
   --check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 :root[data-theme=dark]{
+  color-scheme:dark;
+  --on-pri:#04241C;--ar:#7BE3C2;--wajib:#E0B84A;--track:#2C4D41;
+  --check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%2304241C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --bg:#07120F;--card:#0E1F1A;--ink:#E4F2EC;--mut:#8BA89D;
   --pri:#2FBF93;--pri-d:#0B5D4B;--pri-l:#143027;--gold:#E0B84A;--gold-l:#2B2512;--amber:#E0B84A;
   --line:#1B352C;--danger:#E27D72;
@@ -19,6 +24,9 @@
 }
 @media(prefers-color-scheme:dark){
   :root[data-theme=auto]{
+    color-scheme:dark;
+    --on-pri:#04241C;--ar:#7BE3C2;--wajib:#E0B84A;--track:#2C4D41;
+    --check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%2304241C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     --bg:#07120F;--card:#0E1F1A;--ink:#E4F2EC;--mut:#8BA89D;
     --pri:#2FBF93;--pri-d:#0B5D4B;--pri-l:#143027;--gold:#E0B84A;--gold-l:#2B2512;--amber:#E0B84A;
     --line:#1B352C;--danger:#E27D72;
@@ -81,8 +89,7 @@ main{max-width:760px;margin:-16px auto 0;padding:0 14px;position:relative;z-inde
 /* ============ Form & tombol ============ */
 input,select,.btn{font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 input:focus-visible,select:focus-visible,.btn:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
-.btn{background:var(--pri);color:#fff;border:0;cursor:pointer;font-weight:600;transition:filter .15s,transform .1s}
-:root[data-theme=dark] .btn,:root[data-theme=auto] .btn{color:#04241C}
+.btn{background:var(--pri);color:var(--on-pri);border:0;cursor:pointer;font-weight:600;transition:filter .15s,transform .1s}
 .btn:hover{filter:brightness(1.08)}
 .btn:active{transform:scale(.97)}
 .btn.ghost{background:transparent;color:var(--pri);border:1px solid color-mix(in srgb,var(--pri) 55%,transparent)}
@@ -93,10 +100,9 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,button:focus-visible
 /* kotak centang bulat */
 .row input[type=checkbox],.sw input[type=checkbox]{
   -webkit-appearance:none;appearance:none;flex:none;width:24px;height:24px;padding:0;border-radius:50%;
-  border:2px solid var(--line);background:transparent center/14px no-repeat;cursor:pointer;transition:background-color .15s,border-color .15s
+  border:2px solid var(--track);background:transparent center/14px no-repeat;cursor:pointer;transition:background-color .15s,border-color .15s
 }
 .row input[type=checkbox]:checked,.sw input[type=checkbox]:checked{background-color:var(--pri);border-color:var(--pri);background-image:var(--check)}
-:root[data-theme=dark] .row input[type=checkbox]:checked,:root[data-theme=dark] .sw input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%2304241C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 
 .sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 2px;border-bottom:1px solid var(--line);font-size:15px;font-weight:500}
 .sw:last-of-type{border-bottom:0}
@@ -126,8 +132,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,button:focus-visible
 .no{width:44px;height:44px;background:var(--pri-l);color:var(--pri);display:grid;place-items:center;font-weight:700;font-size:12.5px;flex:none;
   clip-path:polygon(50% 0%,65.3% 13%,85.4% 14.6%,87% 34.7%,100% 50%,87% 65.3%,85.4% 85.4%,65.3% 87%,50% 100%,34.7% 87%,14.6% 85.4%,13% 65.3%,0% 50%,13% 34.7%,14.6% 14.6%,34.7% 13%)}
 .ar{font-family:var(--serif)}
-.surah .ar{margin-left:auto;font-size:23px;color:var(--pri-d)}
-:root[data-theme=dark] .surah .ar{color:var(--pri)}
+.surah .ar{margin-left:auto;font-size:23px;color:var(--ar)}
 .ayat{padding:18px 8px;border-bottom:1px solid var(--line)}
 .ayat .ar{font-size:30px;line-height:2.2;text-align:right;direction:rtl}
 .ayat .lt{color:var(--pri);font-size:14px;font-style:italic;margin:4px 0}
@@ -138,7 +143,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,button:focus-visible
 .ayat.last{background:rgba(201,162,39,.14);border-radius:14px;box-shadow:inset 4px 0 0 var(--amber)}
 .ayat.play{background:var(--pri-l);border-radius:14px}
 .bismi{text-align:center;font-size:32px;margin:16px 0}
-.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px}
+.bar{height:8px;background:var(--track);border-radius:99px;overflow:hidden;margin-top:8px}
 .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pri),var(--gold));transition:width .2s}
 .sticky{position:sticky;top:0;background:var(--card);z-index:3}
 
@@ -153,8 +158,8 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,button:focus-visible
 .l1{background:color-mix(in srgb,var(--pri) 20%,transparent)}
 .l2{background:color-mix(in srgb,var(--pri) 38%,transparent)}
 .l3{background:color-mix(in srgb,var(--pri) 56%,transparent)}
-.l4{background:color-mix(in srgb,var(--pri) 78%,transparent);color:#fff}
-.l5{background:var(--pri);color:#fff;border-color:var(--gold)!important}
+.l4{background:color-mix(in srgb,var(--pri) 78%,transparent);color:#04241C}
+.l5{background:var(--pri);color:var(--on-pri);border-color:var(--gold)!important}
 .legend{display:flex;align-items:center;gap:5px;margin-top:10px;flex-wrap:wrap}
 .legend i{width:14px;height:14px;border-radius:4px;border:1px solid var(--line);display:inline-block}
 .heat .sel{outline:2px solid var(--gold);outline-offset:1px}
@@ -173,8 +178,7 @@ input:focus-visible,select:focus-visible,.btn:focus-visible,button:focus-visible
 .dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:var(--pri)}
 .dot.s{background:var(--pri)}.dot.w{background:var(--amber)}.dot.h{background:var(--danger)}
 .tag{display:inline-block;padding:3px 11px;border-radius:99px;font-size:12.5px;font-weight:500;margin:2px 4px 2px 0;background:var(--pri-l);color:var(--pri)}
-.tag.wajib{background:rgba(201,162,39,.2);color:#8A6A12}
-:root[data-theme=dark] .tag.wajib{color:var(--amber)}
+.tag.wajib{background:rgba(201,162,39,.2);color:var(--wajib)}
 .tag.haram{background:rgba(179,69,58,.15);color:var(--danger)}
 
 /* ============ Puasa ============ */
@@ -262,7 +266,7 @@ details .idn{font-size:14px;margin-top:4px}
 
 /* saklar (toggle) untuk pengaturan */
 .sw:has(input[type=checkbox]){flex-direction:row-reverse}
-.sw input[type=checkbox]{width:46px;height:28px;border-radius:99px;border:0;background-color:var(--line);background-image:none!important;position:relative;transition:background-color .2s}
+.sw input[type=checkbox]{width:46px;height:28px;border-radius:99px;border:0;background-color:var(--track);background-image:none!important;position:relative;transition:background-color .2s}
 .sw input[type=checkbox]::before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
 .sw input[type=checkbox]:checked{background-color:var(--pri)}
 .sw input[type=checkbox]:checked::before{transform:translateX(18px)}
@@ -290,3 +294,32 @@ details .idn{font-size:14px;margin-top:4px}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media(min-width:900px){.toast{bottom:30px}}
 [hidden]{display:none!important}
+
+/* ============ Kontras & kontrol bawaan (terang/gelap) ============ */
+select option,select optgroup{background:var(--card);color:var(--ink)}
+input::placeholder{color:var(--mut);opacity:.85}
+input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 40px var(--card) inset}
+::selection{background:color-mix(in srgb,var(--pri) 35%,transparent);color:inherit}
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--pri) 45%,transparent) transparent}
+.btn.light{color:#fff}
+.btn.ghost{color:var(--pri)}
+
+/* ============ Hiasan tambahan ============ */
+.card{box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.05);transition:border-color .25s,box-shadow .25s}
+.card:hover{border-color:color-mix(in srgb,var(--pri) 38%,var(--line))}
+.hdate:after{content:"";display:block;width:46px;height:3px;border-radius:99px;background:#E7C873;margin-top:9px}
+.pill:not(.off){animation:pill-pulse 2.6s ease-out infinite}
+@keyframes pill-pulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.45)}70%,100%{box-shadow:0 0 0 9px rgba(255,255,255,0)}}
+.next:before{content:"";position:absolute;inset:-45%;pointer-events:none;background:radial-gradient(circle at 30% 22%,rgba(231,200,115,.26),transparent 42%);animation:glow-drift 10s ease-in-out infinite alternate}
+.next>*{position:relative;z-index:1}
+@keyframes glow-drift{from{transform:translate(-6%,-4%)}to{transform:translate(10%,8%)}}
+.row.now .nmr:after{content:"Berikutnya";margin-left:8px;font-size:10.5px;font-weight:700;letter-spacing:.04em;padding:2px 9px;border-radius:99px;background:var(--gold);color:#2B2512;vertical-align:2px}
+.grid3 .card{border-top:3px solid var(--pri)}
+.nav a.on i{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 55%,transparent)}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:scale(.97)}
+.tas:active{box-shadow:0 0 0 6px var(--card),0 0 0 15px rgba(45,180,138,.32),0 16px 32px -10px rgba(7,68,58,.55)}
+.toast{border-left:4px solid var(--gold)}
+.bar>i{background:linear-gradient(90deg,var(--pri),var(--gold));box-shadow:0 0 10px color-mix(in srgb,var(--pri) 45%,transparent)}
+.ayat.play{box-shadow:inset 4px 0 0 var(--pri)}
+.surah:hover .no{background:var(--pri);color:var(--on-pri)}
