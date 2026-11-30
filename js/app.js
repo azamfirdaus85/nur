@@ -13,7 +13,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const fmtLong=d=>d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const fmtHM=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
-const LN=NATIVE?window.Capacitor.Plugins.LocalNotifications:null;
+const LN=NATIVE?(window.Capacitor.Plugins.LocalNotifications||(window.Capacitor.registerPlugin&&window.Capacitor.registerPlugin('LocalNotifications'))):null;
 function toast(msg){
   let t=$('#toast');
   if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}
@@ -399,22 +399,36 @@ async function nativeChannels(){
   await mk('sholat','Pengingat waktu sholat');
   await mk('pengingat','Pengingat sebelum sholat');
 }
+function natInfo(txt){
+  let p=$('#natInfo');
+  if(!p){
+    const a=$('#testAdzan')&&$('#testAdzan').closest('.card');
+    if(!a)return;
+    p=document.createElement('p');p.id='natInfo';p.className='mut small';a.appendChild(p);
+  }
+  p.textContent=txt;
+}
 async function nativeSchedule(){
-  if(!LN||!place)return;
+  if(!LN){natInfo('⚠️ Plugin notifikasi Android tidak ditemukan. Jalankan "npm run sync" di folder android-app, lalu pasang ulang aplikasi.');return}
+  if(!place)return;
   try{
     const pend=await LN.getPending();
     if(pend.notifications.length)await LN.cancel({notifications:pend.notifications.map(n=>({id:n.id}))});
     const withAdzan=ls.get('adzan',false);
-    if(!ls.get('remind',false)&&!withAdzan)return;
+    if(!ls.get('remind',false)&&!withAdzan){natInfo('Alarm belum aktif. Nyalakan "Notifikasi saat waktu sholat tiba" atau "Putar adzan saat waktu sholat tiba".');return}
     let perm=await LN.checkPermissions();
     if(perm.display!=='granted')perm=await LN.requestPermissions();
-    if(perm.display!=='granted'){toast('Izin notifikasi belum diberikan. Aktifkan di Pengaturan Android > Aplikasi > Nur Harian.');return}
+    if(perm.display!=='granted'){natInfo('⚠️ Izin notifikasi belum diberikan. Aktifkan di Pengaturan Android > Aplikasi > Nur Harian > Notifikasi.');return}
+    let exactOk=true;
     try{ // Android 12+: alarm tepat waktu perlu izin "Alarm & pengingat"
       const ex=await LN.checkExactNotificationSetting();
-      if(ex.exact_alarm!=='granted'&&!ls.get('exactAsked',false)){
-        ls.set('exactAsked',true);
-        toast('Izinkan "Alarm & pengingat" untuk Nur Harian agar adzan tepat waktu.');
-        await LN.changeExactNotificationSetting();
+      if(ex.exact_alarm!=='granted'){
+        exactOk=false;
+        if(!ls.get('exactAsked',false)){
+          ls.set('exactAsked',true);
+          toast('Izinkan "Alarm & pengingat" untuk Nur Harian agar adzan tepat waktu.');
+          await LN.changeExactNotificationSetting();
+        }
       }
     }catch(_){}
     await nativeChannels();
@@ -436,8 +450,12 @@ async function nativeSchedule(){
         }
       }
     }
-    if(list.length)await LN.schedule({notifications:list});
-  }catch(e){}
+    if(!list.length){natInfo('⚠️ Belum ada jadwal untuk dijadwalkan. Buka aplikasi saat online agar jadwal terunduh.');return}
+    await LN.schedule({notifications:list});
+    const got=await LN.getPending();
+    const first=list.reduce((a,b)=>a.schedule.at<b.schedule.at?a:b);
+    natInfo(`⏰ ${got.notifications.length} alarm terjadwal. Berikutnya: ${first.title.replace(/^[^\wÀ-ž]+/,'')} pukul ${fmtHM(first.schedule.at)}.`+(exactOk?'':' ⚠️ Izin "Alarm & pengingat" belum diberikan, alarm bisa meleset.'));
+  }catch(e){natInfo('⚠️ Gagal menjadwalkan alarm: '+((e&&e.message)||e))}
 }
 if(NATIVE){
   const pr=$('#push');if(pr&&pr.closest('.sw'))pr.closest('.sw').hidden=true; // Web Push tidak dipakai di aplikasi Android

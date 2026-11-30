@@ -1,4 +1,4 @@
-const VER='nurharian-v13';
+const VER='nurharian-v14';
 const AUDIO='nurharian-audio'; // unduhan adzan dari aplikasi; tidak ikut terhapus saat versi naik
 const SHELL=['./','index.html','css/style.css','js/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 const OPTIONAL=['icons/badge-96.png','icons/notif-banner.png'];
@@ -65,18 +65,25 @@ self.addEventListener('fetch',e=>{
 self.addEventListener('push',e=>{
   let d={};
   try{d=e.data?e.data.json():{}}catch(_){}
-  e.waitUntil(self.registration.showNotification(d.title||'Nur Harian',{
-    body:d.body||'',
-    icon:'icons/icon-192.png',
-    badge:'icons/badge-96.png',
-    image:d.image||undefined,
-    tag:d.tag||'sholat',
-    renotify:true,
-    requireInteraction:!!d.sticky,
-    timestamp:d.t||Date.now(),
-    vibrate:[200,100,200],
-    data:{adzan:!!d.adzan,t:d.t||Date.now(),k:d.k||''}
-  }));
+  e.waitUntil((async()=>{
+    await self.registration.showNotification(d.title||'Nur Harian',{
+      body:d.body||'',
+      icon:'icons/icon-192.png',
+      badge:'icons/badge-96.png',
+      image:d.image||undefined,
+      tag:d.tag||'sholat',
+      renotify:true,
+      requireInteraction:!!d.sticky,
+      timestamp:d.t||Date.now(),
+      vibrate:[200,100,200],
+      data:{adzan:!!d.adzan,t:d.t||Date.now(),k:d.k||''}
+    });
+    // jika aplikasi masih terbuka (walau di latar belakang/diminimalkan), langsung putar adzan bersamaan dengan notifikasi
+    if(d.adzan){
+      const all=await clients.matchAll({type:'window',includeUncontrolled:true});
+      all.forEach(c=>c.postMessage({type:'play-adzan',t:d.t||Date.now(),k:d.k||''}));
+    }
+  })());
 });
 
 self.addEventListener('notificationclick',e=>{
