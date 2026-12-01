@@ -1,7 +1,7 @@
-const VER='nurharian-v14';
+const VER='nurharian-v15';
 const AUDIO='nurharian-audio'; // unduhan adzan dari aplikasi; tidak ikut terhapus saat versi naik
 const SHELL=['./','index.html','css/style.css','js/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
-const OPTIONAL=['icons/badge-96.png','icons/notif-banner.png'];
+const OPTIONAL=['icons/badge-96.png','icons/notif-banner.png','icons/notif-fajr.jpg','icons/notif-dhuhr.jpg','icons/notif-asr.jpg','icons/notif-maghrib.jpg','icons/notif-isha.jpg'];
 
 self.addEventListener('install',e=>{
   e.waitUntil((async()=>{
@@ -71,6 +71,8 @@ self.addEventListener('push',e=>{
       icon:'icons/icon-192.png',
       badge:'icons/badge-96.png',
       image:d.image||undefined,
+      actions:Array.isArray(d.actions)?d.actions:[],
+      lang:'id',
       tag:d.tag||'sholat',
       renotify:true,
       requireInteraction:!!d.sticky,

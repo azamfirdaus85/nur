@@ -193,7 +193,7 @@ function tick(){
     const t=times[PKEY[i]],id=ymd(t)+PKEY[i];
     if(now>=t&&now-t<90000&&!fired[id]){
       fired[id]=1;
-      {const m=nowMsg(i,t.getDay()===5,ls.get('place',place).name?place.name:'');notify(m.title,m.body,`sholat-${ymd(t)}-${PKEY[i]}-now`);}
+      {const m=nowMsg(i,t.getDay()===5,ls.get('place',place).name?place.name:'',fmtHM(t));notify(m.title,m.body,`sholat-${ymd(t)}-${PKEY[i]}-now`);}
       if(!NATIVE&&$('#adzan').checked&&i!==undefined&&PKEY[i]!=='Sunrise')playAdzan(PKEY[i]);
       renderTimes();
     }
@@ -216,10 +216,11 @@ const REM = [
   'Siapa yang sholat Isya berjamaah, seakan-akan ia sholat setengah malam. (HR. Muslim)'
 ];
 const JUMAT = 'Sholat lima waktu, Jumat ke Jumat, dan Ramadhan ke Ramadhan adalah penghapus dosa di antara keduanya selama dosa besar dijauhi. (HR. Muslim)';
-function nowMsg(i, friday, name) {
+function nowMsg(i, friday, name, hm) {
   const jumat = friday && i === 1;
+  const at = hm ? ' · ' + hm : '';
   return {
-    title: jumat ? '🕌 Waktunya Sholat Jumat' : ICO[i] + ' Waktunya Sholat ' + PR[i],
+    title: jumat ? '🕌 Waktunya Sholat Jumat' + at : ICO[i] + ' Waktunya Sholat ' + PR[i] + at,
     body: (jumat ? 'جُمُعَةٌ مُبَارَكَةٌ' : ARB[i]) + '\n' + (jumat ? JUMAT : REM[i]) + (name ? `\n📍 ${name}` : '')
   };
 }
@@ -229,12 +230,13 @@ function preMsg(i, pre) {
     body: `Bersiaplah, ambil wudhu dan siapkan diri. Waktu ${PR[i]} sebentar lagi masuk. 🤲`
   };
 }
+const bannerFor=tag=>{const m=/(Fajr|Dhuhr|Asr|Maghrib|Isha)-now$/.exec(tag||'');return m?`icons/notif-${m[1].toLowerCase()}.jpg`:undefined};
 async function notify(title,body,tag){
   if(NATIVE)return;
   if(!ls.get('remind',false)||!('Notification' in window)||Notification.permission!=='granted')return;
   try{
     const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
-    if(reg)await reg.showNotification(title,{body,icon:'icons/icon-192.png',badge:'icons/badge-96.png',image:/-now$/.test(tag||'')?'icons/notif-banner.png':undefined,tag:tag||'sholat',renotify:true,requireInteraction:/-now$/.test(tag||''),timestamp:Date.now(),vibrate:[200,100,200]});
+    if(reg)await reg.showNotification(title,{body,icon:'icons/icon-192.png',badge:'icons/badge-96.png',image:bannerFor(tag),lang:'id',tag:tag||'sholat',renotify:true,requireInteraction:/-now$/.test(tag||''),timestamp:Date.now(),vibrate:[200,100,200]});
     else new Notification(title,{body,icon:'icons/icon-192.png'});
   }catch(e){try{new Notification(title,{body})}catch(_){}}
 }
@@ -445,7 +447,7 @@ async function nativeSchedule(){
           if(pt>now){const p=preMsg(i,pre);list.push({id:base+1,title:p.title,body:p.body,largeBody:p.body,channelId:'pengingat',schedule:{at:pt,allowWhileIdle:true},extra:{k:PKEY[i],kind:'pre'}})}
         }
         if(t>now){
-          const m=nowMsg(i,t.getDay()===5,name);
+          const m=nowMsg(i,t.getDay()===5,name,fmtHM(t));
           list.push({id:base,title:m.title,body:m.body,largeBody:m.body,channelId:withAdzan?(PKEY[i]==='Fajr'?'adzan_subuh':'adzan'):'sholat',schedule:{at:t,allowWhileIdle:true},extra:{k:PKEY[i],kind:'now'}});
         }
       }

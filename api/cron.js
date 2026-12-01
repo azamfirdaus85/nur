@@ -13,10 +13,11 @@ const REM = [
   'Siapa yang sholat Isya berjamaah, seakan-akan ia sholat setengah malam. (HR. Muslim)'
 ];
 const JUMAT = 'Sholat lima waktu, Jumat ke Jumat, dan Ramadhan ke Ramadhan adalah penghapus dosa di antara keduanya selama dosa besar dijauhi. (HR. Muslim)';
-function nowMsg(i, friday, name) {
+function nowMsg(i, friday, name, hm) {
   const jumat = friday && i === 1;
+  const at = hm ? ' · ' + hm : '';
   return {
-    title: jumat ? '🕌 Waktunya Sholat Jumat' : ICO[i] + ' Waktunya Sholat ' + PR[i],
+    title: jumat ? '🕌 Waktunya Sholat Jumat' + at : ICO[i] + ' Waktunya Sholat ' + PR[i] + at,
     body: (jumat ? 'جُمُعَةٌ مُبَارَكَةٌ' : ARB[i]) + '\n' + (jumat ? JUMAT : REM[i]) + (name ? `\n📍 ${name}` : '')
   };
 }
@@ -102,7 +103,7 @@ module.exports = async (req, res) => {
         if (r.pre > 0) kinds.push(['pre', tm - r.pre]);
         for (const [kind, target] of kinds) {
           const diff = lp.min - target;
-          if (diff >= 0 && diff <= WINDOW) jobs.push({ r, i, kind, date: lp.date });
+          if (diff >= 0 && diff <= WINDOW) jobs.push({ r, i, kind, date: lp.date, hm: T[PK[i]] });
         }
       }
     }
@@ -110,15 +111,15 @@ module.exports = async (req, res) => {
     const stat = { subs: rows.length, due: jobs.length, sent: 0, dup: 0, gone: 0, err: 0 };
 
     async function run(j) {
-      const { r, i, kind, date } = j;
+      const { r, i, kind, date, hm } = j;
       const key = crypto.createHash('sha1').update(r.endpoint).digest('hex') + `|${date}|${PK[i]}|${kind}`;
       const ins = await db.execute({ sql: 'INSERT OR IGNORE INTO sent(k,ts) VALUES(?,?)', args: [key, Date.now()] });
       if (!ins.rowsAffected) return 'dup';
       const friday = new Date(date + 'T00:00:00Z').getUTCDay() === 5;
-      const m = nowMsg(i, friday, r.name);
+      const m = nowMsg(i, friday, r.name, hm);
       const p = preMsg(i, r.pre);
       const payload = kind === 'now'
-        ? { title: m.title, body: m.body, tag: `sholat-${date}-${PK[i]}-now`, sticky: true, image: 'icons/notif-banner.png', adzan: !!r.adzan, k: PK[i], t: Date.now() }
+        ? { title: m.title, body: m.body, tag: `sholat-${date}-${PK[i]}-now`, sticky: true, image: `icons/notif-${PK[i].toLowerCase()}.jpg`, actions: r.adzan ? [{ action: 'adzan', title: '🔊 Putar adzan' }] : [], adzan: !!r.adzan, k: PK[i], t: Date.now() }
         : { title: p.title, body: p.body, tag: `sholat-${date}-${PK[i]}-pre`, adzan: false, t: Date.now() };
       try {
         await webpush.sendNotification(JSON.parse(r.sub), JSON.stringify(payload), { TTL: 900, urgency: 'high' });
