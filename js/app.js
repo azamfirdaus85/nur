@@ -90,6 +90,8 @@ const cs=$('#city');
 Object.keys(CITIES).forEach(c=>cs.add(new Option(c,c)));
 cs.add(new Option('Lokasi GPS','gps'));
 cs.value=CITIES[place.name]?place.name:'gps';
+function gpsLabel(n){const o=[...cs.options].find(x=>x.value==='gps');if(o)o.text=n}
+if(!CITIES[place.name])gpsLabel(place.name);
 cs.onchange=()=>{
   if(cs.value==='gps')return getGPS();
   const [la,lo]=CITIES[cs.value];setPlace(cs.value,la,lo);
@@ -98,10 +100,32 @@ $('#gps').onclick=getGPS;
 function getGPS(){
   if(!navigator.geolocation)return toast('Perangkat tidak mendukung lokasi.');
   navigator.geolocation.getCurrentPosition(
-    p=>{setPlace('Lokasi GPS',p.coords.latitude,p.coords.longitude);cs.value='gps'},
+    p=>{
+      const la=p.coords.latitude,lo=p.coords.longitude;
+      setPlace('Lokasi GPS',la,lo);cs.value='gps';
+      // cari nama daerahnya (mis. "Kosambi, Tangerang"); jika gagal, tetap "Lokasi GPS"
+      geoName(la,lo).then(n=>{
+        if(!n||place.lat!==la||place.lon!==lo||place.name!=='Lokasi GPS')return;
+        place.name=n;ls.set('place',place);gpsLabel(n);
+        $('#loc').textContent='📍 '+n;
+        syncPush();
+      });
+    },
     ()=>{toast('Izin lokasi ditolak. Pilih kota dari daftar.');cs.value=CITIES[place.name]?place.name:'gps'},
     {timeout:15000}
   );
+}
+async function geoName(lat,lon){
+  if(!navigator.onLine)return '';
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),6000);
+  try{
+    const r=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=id`,{signal:ctl.signal});
+    if(!r.ok)return '';
+    const j=await r.json();
+    const parts=[j.locality,j.city||j.principalSubdivision].filter(Boolean);
+    return parts.filter((x,i)=>parts.indexOf(x)===i).slice(0,2).join(', ').slice(0,60);
+  }catch(e){return ''}
+  finally{clearTimeout(to)}
 }
 function setPlace(name,lat,lon){
   place={name,lat,lon};ls.set('place',place);
