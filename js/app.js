@@ -251,16 +251,42 @@ function beep(){
 let lastAdz=0;
 // Subuh memakai rekaman tersendiri; sholat lain memakai audio/adzan.mp3
 function adzanFile(k){return k==='Fajr'?'audio/adzan-subuh.mp3':'audio/adzan.mp3'}
+let adzEl=null,adzUnlocked=false;
+const SILENT_WAV='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function adzElement(){if(!adzEl){adzEl=new Audio();adzEl.preload='auto'}return adzEl}
+// iPhone/Safari menahan suara tanpa sentuhan. Satu elemen audio 'dibuka kuncinya' saat sentuhan pertama, lalu dipakai ulang untuk adzan.
+function unlockAdzan(){
+  if(adzUnlocked)return;adzUnlocked=true;
+  try{
+    const a=adzElement();a.onplay=a.onended=a.onerror=null;a.muted=true;a.src=SILENT_WAV;
+    const p=a.play();
+    if(p&&p.then)p.then(()=>{if(!adz)a.pause();a.muted=false}).catch(()=>{adzUnlocked=false});
+    else a.muted=false;
+  }catch(e){adzUnlocked=false}
+}
+['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockAdzan,{passive:true}));
+// Jika tetap ditahan browser (mis. aplikasi baru dibuka dari notifikasi), tampilkan tombol besar: satu ketukan = izin suara
+function adzanTapBar(k){
+  let b=$('#adzanTap');
+  if(!b){
+    b=document.createElement('div');b.id='adzanTap';b.className='card adzanbar';
+    const ref=$('#stopAdzanBar');ref.parentNode.insertBefore(b,ref);
+  }
+  b.innerHTML='<span>🔊 Waktu sholat. Ketuk untuk memutar adzan</span><button class="btn sm">▶ Putar</button>';
+  b.hidden=false;
+  b.querySelector('button').onclick=()=>{b.hidden=true;playAdzan(k)};
+}
 function playAdzan(k){
   stopAdzan();lastAdz=Date.now();
-  const f=adzanFile(k);
-  adz=new Audio(f);adz.preload='auto';
-  adz.onplay=()=>{$('#stopAdzanBar').hidden=false};
-  adz.onended=()=>{$('#stopAdzanBar').hidden=true};
-  adz.onerror=()=>{$('#stopAdzanBar').hidden=true;beep();toast('Adzan tidak bisa diputar. Unduh file adzan dulu (kartu "Unduh adzan" di Beranda). Memakai bunyi beep.')};
-  adz.play().catch(e=>{
+  const tb=$('#adzanTap');if(tb)tb.hidden=true;
+  const f=adzanFile(k),a=adzElement();
+  adz=a;a.muted=false;a.src=f;a.preload='auto';
+  a.onplay=()=>{$('#stopAdzanBar').hidden=false};
+  a.onended=()=>{$('#stopAdzanBar').hidden=true};
+  a.onerror=()=>{$('#stopAdzanBar').hidden=true;beep();toast('Adzan tidak bisa diputar. Unduh file adzan dulu (kartu "Unduh adzan" di Beranda). Memakai bunyi beep.')};
+  a.play().catch(e=>{
     // hanya izin suara yang ditolak yang dianggap 'ditahan browser'; file hilang/rusak ditangani onerror di atas
-    if(e&&e.name==='NotAllowedError'){$('#stopAdzanBar').hidden=true;beep();toast('Browser menahan suara. Ketuk "Tes adzan" sekali agar adzan boleh berbunyi.')}
+    if(e&&e.name==='NotAllowedError'){adz=null;$('#stopAdzanBar').hidden=true;adzanTapBar(k)}
   });
 }
 function stopAdzan(){if(adz){adz.pause();adz=null}$('#stopAdzanBar').hidden=true}
