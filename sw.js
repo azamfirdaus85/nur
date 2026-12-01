@@ -1,145 +1,104 @@
-const crypto = require('crypto');
-const { getDb, init, setupVapid, webpush } = require('./_lib');
+const VER='nurharian-v15';
+const AUDIO='nurharian-audio'; // unduhan adzan dari aplikasi; tidak ikut terhapus saat versi naik
+const SHELL=['./','index.html','css/style.css','js/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+const OPTIONAL=['icons/badge-96.png','icons/notif-banner.png','icons/notif-fajr.jpg','icons/notif-dhuhr.jpg','icons/notif-asr.jpg','icons/notif-maghrib.jpg','icons/notif-isha.jpg'];
 
-const PR = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya'];
-const PK = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-const ICO = ['🌅', '☀️', '🌤️', '🌇', '🌙'];
-const ARB = ['ٱلصَّلَاةُ خَيْرٌ مِّنَ ٱلنَّوْمِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ'];
-const REM = [
-  'Dua rakaat sebelum Subuh lebih baik daripada dunia dan seisinya. (HR. Muslim)',
-  'Sempatkan sejenak rehat dari kesibukan, tunaikan sholat tepat waktu.',
-  'Jagalah sholat-sholatmu, terutama sholat wustha. (QS. Al-Baqarah: 238)',
-  'Amalan yang paling dicintai Allah adalah sholat tepat pada waktunya. (HR. Bukhari & Muslim)',
-  'Siapa yang sholat Isya berjamaah, seakan-akan ia sholat setengah malam. (HR. Muslim)'
-];
-const JUMAT = 'Sholat lima waktu, Jumat ke Jumat, dan Ramadhan ke Ramadhan adalah penghapus dosa di antara keduanya selama dosa besar dijauhi. (HR. Muslim)';
-function nowMsg(i, friday, name, hm) {
-  const jumat = friday && i === 1;
-  const at = hm ? ' · ' + hm : '';
-  return {
-    title: jumat ? '🕌 Waktunya Sholat Jumat' + at : ICO[i] + ' Waktunya Sholat ' + PR[i] + at,
-    body: (jumat ? 'جُمُعَةٌ مُبَارَكَةٌ' : ARB[i]) + '\n' + (jumat ? JUMAT : REM[i]) + (name ? `\n📍 ${name}` : '')
-  };
-}
-function preMsg(i, pre) {
-  return {
-    title: `⏳ ${pre % 60 === 0 ? (pre / 60) + ' jam' : pre + ' menit'} lagi ${PR[i]}`,
-    body: `Bersiaplah, ambil wudhu dan siapkan diri. Waktu ${PR[i]} sebentar lagi masuk. 🤲`
-  };
-}
-const WINDOW = 8; // menit toleransi keterlambatan pemanggil cron
+self.addEventListener('install',e=>{
+  e.waitUntil((async()=>{
+    const c=await caches.open(VER);
+    await c.addAll(SHELL);
+    await Promise.all(OPTIONAL.map(u=>c.add(u).catch(()=>{})));
+    self.skipWaiting();
+  })());
+});
 
-/* tanggal & menit-dalam-hari di zona waktu tertentu */
-function localParts(tz, d) {
-  const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, min: (+p.hour % 24) * 60 + +p.minute };
-}
+self.addEventListener('activate',e=>{
+  e.waitUntil((async()=>{
+    const ks=await caches.keys();
+    await Promise.all(ks.filter(k=>k!==VER&&k!==AUDIO).map(k=>caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
 
-async function getTimes(db, lat, lon, date) {
-  const k = `${lat}|${lon}|${date}`;
-  const c = await db.execute({ sql: 'SELECT v FROM tcache WHERE k=?', args: [k] });
-  if (c.rows.length) return JSON.parse(c.rows[0].v);
-  const [y, m, d] = date.split('-');
-  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
-  try {
-    const r = await fetch(`https://api.aladhan.com/v1/timings/${d}-${m}-${y}?latitude=${lat}&longitude=${lon}&method=20`, { signal: ctl.signal });
-    const j = await r.json();
-    if (!j || j.code !== 200) throw new Error('aladhan');
-    const t = {};
-    PK.forEach(x => { t[x] = j.data.timings[x].slice(0, 5); });
-    await db.execute({ sql: 'INSERT OR REPLACE INTO tcache(k,d,v) VALUES(?,?,?)', args: [k, date, JSON.stringify(t)] });
-    return t;
-  } finally { clearTimeout(to); }
+// Safari/iPhone meminta audio per potongan (Range); jawab dengan 206 dari berkas yang sudah di-cache
+async function rangeResponse(req,res){
+  const range=req.headers.get('range');
+  const m=range&&/bytes=(\d*)-(\d*)/.exec(range);
+  if(!m)return res;
+  const buf=await res.arrayBuffer(),size=buf.byteLength;
+  let s=m[1]===''?size-(+m[2]):+m[1];
+  let en=(m[1]!==''&&m[2]!=='')?+m[2]:size-1;
+  s=Math.max(0,Math.min(s,size-1));en=Math.max(s,Math.min(en,size-1));
+  return new Response(buf.slice(s,en+1),{status:206,statusText:'Partial Content',headers:{
+    'Content-Type':res.headers.get('Content-Type')||'audio/mpeg',
+    'Content-Range':`bytes ${s}-${en}/${size}`,
+    'Content-Length':String(en-s+1),
+    'Accept-Ranges':'bytes'
+  }});
 }
 
-module.exports = async (req, res) => {
-  const secret = process.env.CRON_SECRET;
-  const auth = req.headers.authorization || '';
-  const qkey = (req.query && req.query.key) || '';
-  if (!secret || (auth !== `Bearer ${secret}` && qkey !== secret)) return res.status(401).json({ error: 'unauthorized' });
-
-  try {
-    await init();
-    setupVapid();
-    const db = getDb();
-    const now = new Date();
-
-    // bersih-bersih data lama
-    const cutoff = new Date(now.getTime() - 3 * 864e5);
-    await db.execute({ sql: 'DELETE FROM sent WHERE ts<?', args: [cutoff.getTime()] });
-    await db.execute({ sql: 'DELETE FROM tcache WHERE d<?', args: [cutoff.toISOString().slice(0, 10)] });
-
-    const { rows } = await db.execute('SELECT endpoint,sub,lat,lon,tz,pre,adzan,name FROM subs');
-
-    // tes cepat: /api/cron?key=SANDI&test=1 -> kirim "Tes notifikasi" ke semua perangkat terdaftar
-    if (req.query && req.query.test === '1') {
-      const t = { subs: rows.length, sent: 0, gone: 0, err: 0 };
-      for (const r of rows) {
-        try {
-          await webpush.sendNotification(JSON.parse(r.sub), JSON.stringify({ title: '🕌 Tes notifikasi · Nur Harian', body: 'Notifikasi sudah aktif di perangkat ini. Beginilah tampilan notifikasi sholat Anda.\n📍 Contoh', tag: 'tes', sticky: true, image: 'icons/notif-maghrib.jpg', actions: [{ action: 'adzan', title: '🔊 Putar adzan' }], adzan: true, k: 'Maghrib', t: Date.now() }), { TTL: 300, urgency: 'high' });
-          t.sent++;
-        } catch (e) {
-          if (e.statusCode === 404 || e.statusCode === 410) { await db.execute({ sql: 'DELETE FROM subs WHERE endpoint=?', args: [r.endpoint] }); t.gone++; }
-          else t.err++;
-        }
-      }
-      return res.status(200).json({ test: true, ...t });
+self.addEventListener('fetch',e=>{
+  const req=e.request;
+  if(req.method!=='GET')return;
+  const url=new URL(req.url);
+  if(url.origin!==location.origin)return; // API (aladhan, equran) ditangani aplikasi + localStorage/IndexedDB
+  if(url.pathname.includes('/api/'))return; // endpoint server (push) jangan di-cache
+  if(url.searchParams.has('dl'))return; // unduhan adzan dari aplikasi: langsung ke jaringan
+  // audio: cache-first (dengan dukungan Range sederhana: simpan respons penuh)
+  e.respondWith((async()=>{
+    if(url.pathname.includes('/audio/')){ // adzan yang sudah diunduh: langsung dari cache, tanpa cek jaringan
+      const ah=await caches.match(req,{ignoreSearch:true});
+      if(ah)return req.headers.has('range')?rangeResponse(req,ah):ah;
     }
+    const c=await caches.open(VER);
+    const hit=await c.match(req,{ignoreSearch:true});
+    const net=fetch(req).then(r=>{if(r&&r.ok&&r.status===200)c.put(req,r.clone());return r}).catch(()=>null);
+    if(hit){e.waitUntil(net);return req.headers.has('range')?rangeResponse(req,hit):hit}
+    const r=await net;
+    if(r)return r;
+    if(req.mode==='navigate')return (await c.match('index.html'))||Response.error();
+    return Response.error();
+  })());
+});
 
-    const cache = new Map(), jobs = [];
-
-    for (const r of rows) {
-      let lp;
-      try { lp = localParts(r.tz, now); } catch (e) { continue; }
-      const tk = `${r.lat}|${r.lon}|${lp.date}`;
-      if (!cache.has(tk)) cache.set(tk, getTimes(db, r.lat, r.lon, lp.date).catch(() => null));
-      const T = await cache.get(tk);
-      if (!T) continue;
-      for (let i = 0; i < 5; i++) {
-        const [h, m] = T[PK[i]].split(':').map(Number);
-        const tm = h * 60 + m;
-        const kinds = [['now', tm]];
-        if (r.pre > 0) kinds.push(['pre', tm - r.pre]);
-        for (const [kind, target] of kinds) {
-          const diff = lp.min - target;
-          if (diff >= 0 && diff <= WINDOW) jobs.push({ r, i, kind, date: lp.date, hm: T[PK[i]] });
-        }
-      }
+/* Web Push dari server */
+self.addEventListener('push',e=>{
+  let d={};
+  try{d=e.data?e.data.json():{}}catch(_){}
+  e.waitUntil((async()=>{
+    await self.registration.showNotification(d.title||'Nur Harian',{
+      body:d.body||'',
+      icon:'icons/icon-192.png',
+      badge:'icons/badge-96.png',
+      image:d.image||undefined,
+      actions:Array.isArray(d.actions)?d.actions:[],
+      lang:'id',
+      tag:d.tag||'sholat',
+      renotify:true,
+      requireInteraction:!!d.sticky,
+      timestamp:d.t||Date.now(),
+      vibrate:[200,100,200],
+      data:{adzan:!!d.adzan,t:d.t||Date.now(),k:d.k||''}
+    });
+    // jika aplikasi masih terbuka (walau di latar belakang/diminimalkan), langsung putar adzan bersamaan dengan notifikasi
+    if(d.adzan){
+      const all=await clients.matchAll({type:'window',includeUncontrolled:true});
+      all.forEach(c=>c.postMessage({type:'play-adzan',t:d.t||Date.now(),k:d.k||''}));
     }
+  })());
+});
 
-    const stat = { subs: rows.length, due: jobs.length, sent: 0, dup: 0, gone: 0, err: 0 };
-
-    async function run(j) {
-      const { r, i, kind, date, hm } = j;
-      const key = crypto.createHash('sha1').update(r.endpoint).digest('hex') + `|${date}|${PK[i]}|${kind}`;
-      const ins = await db.execute({ sql: 'INSERT OR IGNORE INTO sent(k,ts) VALUES(?,?)', args: [key, Date.now()] });
-      if (!ins.rowsAffected) return 'dup';
-      const friday = new Date(date + 'T00:00:00Z').getUTCDay() === 5;
-      const m = nowMsg(i, friday, r.name, hm);
-      const p = preMsg(i, r.pre);
-      const payload = kind === 'now'
-        ? { title: m.title, body: m.body, tag: `sholat-${date}-${PK[i]}-now`, sticky: true, image: `icons/notif-${PK[i].toLowerCase()}.jpg`, actions: r.adzan ? [{ action: 'adzan', title: '🔊 Putar adzan' }] : [], adzan: !!r.adzan, k: PK[i], t: Date.now() }
-        : { title: p.title, body: p.body, tag: `sholat-${date}-${PK[i]}-pre`, adzan: false, t: Date.now() };
-      try {
-        await webpush.sendNotification(JSON.parse(r.sub), JSON.stringify(payload), { TTL: 900, urgency: 'high' });
-        return 'sent';
-      } catch (e) {
-        if (e.statusCode === 404 || e.statusCode === 410) {
-          await db.execute({ sql: 'DELETE FROM subs WHERE endpoint=?', args: [r.endpoint] });
-          return 'gone';
-        }
-        await db.execute({ sql: 'DELETE FROM sent WHERE k=?', args: [key] }); // boleh dicoba lagi di panggilan berikutnya
-        return 'err';
-      }
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();
+  const data=e.notification.data||{};
+  e.waitUntil((async()=>{
+    const all=await clients.matchAll({type:'window',includeUncontrolled:true});
+    if(all.length){
+      const c=all[0];
+      try{await c.focus()}catch(_){}
+      if(data.adzan)c.postMessage({type:'play-adzan',t:data.t,k:data.k});
+      return;
     }
-
-    for (let n = 0; n < jobs.length; n += 20) {
-      const out = await Promise.allSettled(jobs.slice(n, n + 20).map(run));
-      out.forEach(o => { stat[o.status === 'fulfilled' ? o.value : 'err']++; });
-    }
-    res.status(200).json(stat);
-  } catch (e) {
-    res.status(500).json({ error: String(e.message || e) });
-  }
-};
+    return clients.openWindow(data.adzan?`./?adzan=1&t=${data.t}&k=${encodeURIComponent(data.k||'')}`:'./');
+  })());
+});

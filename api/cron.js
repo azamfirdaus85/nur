@@ -53,6 +53,26 @@ async function getTimes(db, lat, lon, date) {
   } finally { clearTimeout(to); }
 }
 
+/* contoh notifikasi untuk tes: isi & tampilannya sama dengan notifikasi sholat sungguhan */
+function sampleSholat(r, i, kind) {
+  if (kind === 'pre') {
+    const p = preMsg(i, r.pre || 10);
+    return { title: p.title, body: p.body, tag: `tes-${PK[i]}-pre`, adzan: false, t: Date.now() };
+  }
+  let hm = '';
+  try {
+    const lp = localParts(r.tz, new Date());
+    hm = String(Math.floor(lp.min / 60)).padStart(2, '0') + ':' + String(lp.min % 60).padStart(2, '0');
+  } catch (e) {}
+  const m = nowMsg(i, false, r.name, hm);
+  return {
+    title: m.title, body: m.body, tag: `tes-${PK[i]}-now`, sticky: true,
+    image: `icons/notif-${PK[i].toLowerCase()}.jpg`,
+    actions: r.adzan ? [{ action: 'adzan', title: '🔊 Putar adzan' }] : [],
+    adzan: !!r.adzan, k: PK[i], t: Date.now()
+  };
+}
+
 module.exports = async (req, res) => {
   const secret = process.env.CRON_SECRET;
   const auth = req.headers.authorization || '';
@@ -70,14 +90,28 @@ module.exports = async (req, res) => {
     await db.execute({ sql: 'DELETE FROM sent WHERE ts<?', args: [cutoff.getTime()] });
     await db.execute({ sql: 'DELETE FROM tcache WHERE d<?', args: [cutoff.toISOString().slice(0, 10)] });
 
-    const { rows } = await db.execute('SELECT endpoint,sub,lat,lon,tz,pre,adzan,name FROM subs');
+    const { rows } = await db.execute('SELECT endpoint,sub,lat,lon,tz,pre,adzan,name,updated FROM subs');
 
-    // tes cepat: /api/cron?key=SANDI&test=1 -> kirim "Tes notifikasi" ke semua perangkat terdaftar
+    // tes cepat:
+    //   /api/cron?key=SANDI&test=1                  -> notifikasi tes umum
+    //   /api/cron?key=SANDI&test=1&p=Asr            -> tampilan notifikasi sholat Ashar yang sungguhan
+    //   /api/cron?key=SANDI&test=1&p=Asr&kind=pre   -> tampilan pengingat sebelum sholat
+    //   tambahkan &recent=10 agar hanya terkirim ke perangkat yang aplikasinya dibuka dalam 10 menit terakhir
+    // (p = Subuh | Dzuhur | Ashar | Maghrib | Isya, atau Fajr | Dhuhr | Asr | Maghrib | Isha)
     if (req.query && req.query.test === '1') {
-      const t = { subs: rows.length, sent: 0, gone: 0, err: 0 };
-      for (const r of rows) {
+      const q = req.query, want = String(q.p || '').toLowerCase();
+      let idx = want ? PK.findIndex(x => x.toLowerCase() === want) : -1;
+      if (idx < 0 && want) idx = PR.findIndex(x => x.toLowerCase() === want);
+      const kind = q.kind === 'pre' ? 'pre' : 'now';
+      const mins = Math.max(0, +q.recent || 0);
+      const target = mins ? rows.filter(r => Date.now() - Number(r.updated) < mins * 60000) : rows;
+      const t = { subs: rows.length, target: target.length, sent: 0, gone: 0, err: 0, prayer: idx >= 0 ? PR[idx] : null };
+      for (const r of target) {
         try {
-          await webpush.sendNotification(JSON.parse(r.sub), JSON.stringify({ title: 'Tes notifikasi', body: 'Notifikasi Nur Harian sudah aktif di perangkat ini.', tag: 'tes', adzan: false, t: Date.now() }), { TTL: 300, urgency: 'high' });
+          const payload = idx >= 0
+            ? sampleSholat(r, idx, kind)
+            : { title: '🕌 Tes notifikasi · Nur Harian', body: 'Notifikasi sudah aktif di perangkat ini. Beginilah tampilan notifikasi sholat Anda.\n📍 Contoh', tag: 'tes', sticky: true, image: 'icons/notif-maghrib.jpg', actions: [{ action: 'adzan', title: '🔊 Putar adzan' }], adzan: true, k: 'Maghrib', t: Date.now() };
+          await webpush.sendNotification(JSON.parse(r.sub), JSON.stringify(payload), { TTL: 300, urgency: 'high' });
           t.sent++;
         } catch (e) {
           if (e.statusCode === 404 || e.statusCode === 410) { await db.execute({ sql: 'DELETE FROM subs WHERE endpoint=?', args: [r.endpoint] }); t.gone++; }
