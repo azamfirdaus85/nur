@@ -217,13 +217,13 @@ function tick(){
     const t=times[PKEY[i]],id=ymd(t)+PKEY[i];
     if(now>=t&&now-t<90000&&!fired[id]){
       fired[id]=1;
-      {const m=nowMsg(i,t.getDay()===5,ls.get('place',place).name?place.name:'',fmtHM(t));notify(m.title,m.body,`sholat-${ymd(t)}-${PKEY[i]}-now`);}
+      {const m=nowMsg(i,t.getDay()===5,ls.get('place',place).name?place.name:'',fmtHM(t),t.getDate());notify(m.title,m.body,`sholat-${ymd(t)}-${PKEY[i]}-now`);}
       if(!NATIVE&&$('#adzan').checked&&i!==undefined&&PKEY[i]!=='Sunrise')playAdzan(PKEY[i]);
       renderTimes();
     }
     if(pre>0&&now<t&&t-now<=pre*60000&&!fired[id+'p']){
       fired[id+'p']=1;
-      {const p=preMsg(i,pre);notify(p.title,p.body,`sholat-${ymd(t)}-${PKEY[i]}-pre`);}
+      {const p=preMsg(i,pre,fmtHM(t),ls.get('place',place).name?place.name:'');notify(p.title,p.body,`sholat-${ymd(t)}-${PKEY[i]}-pre`);}
     }
   }
 }
@@ -233,25 +233,44 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 const ICO = ['🌅', '☀️', '🌤️', '🌇', '🌙'];
 const ARB = ['ٱلصَّلَاةُ خَيْرٌ مِّنَ ٱلنَّوْمِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ'];
 const REM = [
-  'Dua rakaat sebelum Subuh lebih baik daripada dunia dan seisinya. (HR. Muslim)',
-  'Sempatkan sejenak rehat dari kesibukan, tunaikan sholat tepat waktu.',
-  'Jagalah sholat-sholatmu, terutama sholat wustha. (QS. Al-Baqarah: 238)',
-  'Amalan yang paling dicintai Allah adalah sholat tepat pada waktunya. (HR. Bukhari & Muslim)',
-  'Siapa yang sholat Isya berjamaah, seakan-akan ia sholat setengah malam. (HR. Muslim)'
+  // Subuh
+  ['Dua rakaat sebelum Subuh lebih baik daripada dunia dan seisinya. (HR. Muslim) 🌿',
+   'Siapa yang sholat Subuh berjamaah, seakan-akan ia sholat semalam suntuk. (HR. Muslim) ✨',
+   'Sesungguhnya sholat Subuh itu disaksikan oleh para malaikat. (QS. Al-Isra: 78) 🕊️'],
+  // Dzuhur
+  ['Sempatkan sejenak rehat dari kesibukan, tunaikan sholat tepat waktu. ☀️',
+   'Dengan mengingat Allah, hati menjadi tenteram. (QS. Ar-Ra\'d: 28) 💚',
+   'Sibuk boleh, tapi sholat jangan ditunda. Yuk, ambil wudhu dulu. 🤍'],
+  // Ashar
+  ['Jagalah sholat-sholatmu, terutama sholat wustha. (QS. Al-Baqarah: 238) 🌤️',
+   'Siapa yang menjaga dua sholat di waktu dingin (Subuh dan Ashar), ia masuk surga. (HR. Bukhari & Muslim) 🌿',
+   'Sore hari, saat yang pas untuk menenangkan hati sejenak. 🤲'],
+  // Maghrib
+  ['Amalan yang paling dicintai Allah adalah sholat tepat pada waktunya. (HR. Bukhari & Muslim) 🌇',
+   'Sesungguhnya sholat mencegah dari perbuatan keji dan mungkar. (QS. Al-Ankabut: 45) 💫',
+   'Senja tiba, saatnya bersyukur atas hari ini dan bersujud kepada-Nya. 🤲'],
+  // Isya
+  ['Siapa yang sholat Isya berjamaah, seakan-akan ia sholat setengah malam. (HR. Muslim) 🌙',
+   'Sholat itu kewajiban yang ditentukan waktunya bagi orang-orang beriman. (QS. An-Nisa: 103) ⭐',
+   'Tutup hari dengan sujud, lalu istirahat dengan hati yang tenang. 🌙✨']
 ];
-const JUMAT = 'Sholat lima waktu, Jumat ke Jumat, dan Ramadhan ke Ramadhan adalah penghapus dosa di antara keduanya selama dosa besar dijauhi. (HR. Muslim)';
-function nowMsg(i, friday, name, hm) {
+const JUMAT = [
+  'Sebaik-baik hari yang matahari terbit padanya adalah hari Jumat. (HR. Muslim) 🕌',
+  'Sholat lima waktu, Jumat ke Jumat, dan Ramadhan ke Ramadhan menghapus dosa di antaranya selama dosa besar dijauhi. (HR. Muslim) 💚'
+];
+const pickMsg = (arr, day) => arr[Math.abs(day || 0) % arr.length];
+function nowMsg(i, friday, name, hm, day) {
   const jumat = friday && i === 1;
   const at = hm ? ' · ' + hm : '';
   return {
     title: jumat ? '🕌 Waktunya Sholat Jumat' + at : ICO[i] + ' Waktunya Sholat ' + PR[i] + at,
-    body: (jumat ? 'جُمُعَةٌ مُبَارَكَةٌ' : ARB[i]) + '\n' + (jumat ? JUMAT : REM[i]) + (name ? `\n📍 ${name}` : '')
+    body: (jumat ? 'جُمُعَةٌ مُبَارَكَةٌ' : ARB[i]) + '\n' + pickMsg(jumat ? JUMAT : REM[i], day) + (name ? `\n📍 ${name}` : '')
   };
 }
-function preMsg(i, pre) {
+function preMsg(i, pre, hm, name) {
   return {
     title: `⏳ ${pre % 60 === 0 ? (pre / 60) + ' jam' : pre + ' menit'} lagi ${PR[i]}`,
-    body: `Bersiaplah, ambil wudhu dan siapkan diri. Waktu ${PR[i]} sebentar lagi masuk. 🤲`
+    body: 'Ambil wudhu dan siapkan diri 🤲' + (hm ? `\n🕌 Masuk pukul ${hm}` + (name ? ` · 📍 ${name}` : '') : '')
   };
 }
 const bannerFor=tag=>{const m=/(Fajr|Dhuhr|Asr|Maghrib|Isha)-now$/.exec(tag||'');return m?`icons/notif-${m[1].toLowerCase()}.jpg`:undefined};
@@ -494,10 +513,10 @@ async function nativeSchedule(){
         const t=T[PKEY[i]],base=dayId*100+i*10;
         if(pre>0){
           const pt=new Date(t.getTime()-pre*60000);
-          if(pt>now){const p=preMsg(i,pre);list.push({id:base+1,title:p.title,body:p.body,largeBody:p.body,channelId:'pengingat',schedule:{at:pt,allowWhileIdle:true},extra:{k:PKEY[i],kind:'pre'}})}
+          if(pt>now){const p=preMsg(i,pre,fmtHM(t),name);list.push({id:base+1,title:p.title,body:p.body,largeBody:p.body,channelId:'pengingat',schedule:{at:pt,allowWhileIdle:true},extra:{k:PKEY[i],kind:'pre'}})}
         }
         if(t>now){
-          const m=nowMsg(i,t.getDay()===5,name,fmtHM(t));
+          const m=nowMsg(i,t.getDay()===5,name,fmtHM(t),t.getDate());
           list.push({id:base,title:m.title,body:m.body,largeBody:m.body,channelId:withAdzan?(PKEY[i]==='Fajr'?'adzan_subuh':'adzan'):'sholat',schedule:{at:t,allowWhileIdle:true},extra:{k:PKEY[i],kind:'now'}});
         }
       }

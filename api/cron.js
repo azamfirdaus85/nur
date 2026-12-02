@@ -6,25 +6,44 @@ const PK = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const ICO = ['🌅', '☀️', '🌤️', '🌇', '🌙'];
 const ARB = ['ٱلصَّلَاةُ خَيْرٌ مِّنَ ٱلنَّوْمِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ', 'حَيَّ عَلَى ٱلصَّلَاةِ'];
 const REM = [
-  'Dua rakaat sebelum Subuh lebih baik daripada dunia dan seisinya. (HR. Muslim)',
-  'Sempatkan sejenak rehat dari kesibukan, tunaikan sholat tepat waktu.',
-  'Jagalah sholat-sholatmu, terutama sholat wustha. (QS. Al-Baqarah: 238)',
-  'Amalan yang paling dicintai Allah adalah sholat tepat pada waktunya. (HR. Bukhari & Muslim)',
-  'Siapa yang sholat Isya berjamaah, seakan-akan ia sholat setengah malam. (HR. Muslim)'
+  // Subuh
+  ['Dua rakaat sebelum Subuh lebih baik daripada dunia dan seisinya. (HR. Muslim) 🌿',
+   'Siapa yang sholat Subuh berjamaah, seakan-akan ia sholat semalam suntuk. (HR. Muslim) ✨',
+   'Sesungguhnya sholat Subuh itu disaksikan oleh para malaikat. (QS. Al-Isra: 78) 🕊️'],
+  // Dzuhur
+  ['Sempatkan sejenak rehat dari kesibukan, tunaikan sholat tepat waktu. ☀️',
+   'Dengan mengingat Allah, hati menjadi tenteram. (QS. Ar-Ra\'d: 28) 💚',
+   'Sibuk boleh, tapi sholat jangan ditunda. Yuk, ambil wudhu dulu. 🤍'],
+  // Ashar
+  ['Jagalah sholat-sholatmu, terutama sholat wustha. (QS. Al-Baqarah: 238) 🌤️',
+   'Siapa yang menjaga dua sholat di waktu dingin (Subuh dan Ashar), ia masuk surga. (HR. Bukhari & Muslim) 🌿',
+   'Sore hari, saat yang pas untuk menenangkan hati sejenak. 🤲'],
+  // Maghrib
+  ['Amalan yang paling dicintai Allah adalah sholat tepat pada waktunya. (HR. Bukhari & Muslim) 🌇',
+   'Sesungguhnya sholat mencegah dari perbuatan keji dan mungkar. (QS. Al-Ankabut: 45) 💫',
+   'Senja tiba, saatnya bersyukur atas hari ini dan bersujud kepada-Nya. 🤲'],
+  // Isya
+  ['Siapa yang sholat Isya berjamaah, seakan-akan ia sholat setengah malam. (HR. Muslim) 🌙',
+   'Sholat itu kewajiban yang ditentukan waktunya bagi orang-orang beriman. (QS. An-Nisa: 103) ⭐',
+   'Tutup hari dengan sujud, lalu istirahat dengan hati yang tenang. 🌙✨']
 ];
-const JUMAT = 'Sholat lima waktu, Jumat ke Jumat, dan Ramadhan ke Ramadhan adalah penghapus dosa di antara keduanya selama dosa besar dijauhi. (HR. Muslim)';
-function nowMsg(i, friday, name, hm) {
+const JUMAT = [
+  'Sebaik-baik hari yang matahari terbit padanya adalah hari Jumat. (HR. Muslim) 🕌',
+  'Sholat lima waktu, Jumat ke Jumat, dan Ramadhan ke Ramadhan menghapus dosa di antaranya selama dosa besar dijauhi. (HR. Muslim) 💚'
+];
+const pickMsg = (arr, day) => arr[Math.abs(day || 0) % arr.length];
+function nowMsg(i, friday, name, hm, day) {
   const jumat = friday && i === 1;
   const at = hm ? ' · ' + hm : '';
   return {
     title: jumat ? '🕌 Waktunya Sholat Jumat' + at : ICO[i] + ' Waktunya Sholat ' + PR[i] + at,
-    body: (jumat ? 'جُمُعَةٌ مُبَارَكَةٌ' : ARB[i]) + '\n' + (jumat ? JUMAT : REM[i]) + (name ? `\n📍 ${name}` : '')
+    body: (jumat ? 'جُمُعَةٌ مُبَارَكَةٌ' : ARB[i]) + '\n' + pickMsg(jumat ? JUMAT : REM[i], day) + (name ? `\n📍 ${name}` : '')
   };
 }
-function preMsg(i, pre) {
+function preMsg(i, pre, hm, name) {
   return {
     title: `⏳ ${pre % 60 === 0 ? (pre / 60) + ' jam' : pre + ' menit'} lagi ${PR[i]}`,
-    body: `Bersiaplah, ambil wudhu dan siapkan diri. Waktu ${PR[i]} sebentar lagi masuk. 🤲`
+    body: 'Ambil wudhu dan siapkan diri 🤲' + (hm ? `\n🕌 Masuk pukul ${hm}` + (name ? ` · 📍 ${name}` : '') : '')
   };
 }
 const WINDOW = 8; // menit toleransi keterlambatan pemanggil cron
@@ -55,16 +74,16 @@ async function getTimes(db, lat, lon, date) {
 
 /* contoh notifikasi untuk tes: isi & tampilannya sama dengan notifikasi sholat sungguhan */
 function sampleSholat(r, i, kind) {
-  if (kind === 'pre') {
-    const p = preMsg(i, r.pre || 10);
-    return { title: p.title, body: p.body, tag: `tes-${PK[i]}-pre`, adzan: false, t: Date.now() };
-  }
   let hm = '';
   try {
     const lp = localParts(r.tz, new Date());
     hm = String(Math.floor(lp.min / 60)).padStart(2, '0') + ':' + String(lp.min % 60).padStart(2, '0');
   } catch (e) {}
-  const m = nowMsg(i, false, r.name, hm);
+  if (kind === 'pre') {
+    const p = preMsg(i, r.pre || 10, hm, r.name);
+    return { title: p.title, body: p.body, tag: `tes-${PK[i]}-pre`, adzan: false, t: Date.now() };
+  }
+  const m = nowMsg(i, false, r.name, hm, new Date().getUTCDate());
   return {
     title: m.title, body: m.body, tag: `tes-${PK[i]}-now`, sticky: true,
     image: `icons/notif-${PK[i].toLowerCase()}.jpg`,
@@ -150,8 +169,8 @@ module.exports = async (req, res) => {
       const ins = await db.execute({ sql: 'INSERT OR IGNORE INTO sent(k,ts) VALUES(?,?)', args: [key, Date.now()] });
       if (!ins.rowsAffected) return 'dup';
       const friday = new Date(date + 'T00:00:00Z').getUTCDay() === 5;
-      const m = nowMsg(i, friday, r.name, hm);
-      const p = preMsg(i, r.pre);
+      const m = nowMsg(i, friday, r.name, hm, Number(date.slice(8, 10)));
+      const p = preMsg(i, r.pre, hm, r.name);
       const payload = kind === 'now'
         ? { title: m.title, body: m.body, tag: `sholat-${date}-${PK[i]}-now`, sticky: true, image: `icons/notif-${PK[i].toLowerCase()}.jpg`, actions: r.adzan ? [{ action: 'adzan', title: '🔊 Putar adzan' }] : [], adzan: !!r.adzan, k: PK[i], t: Date.now() }
         : { title: p.title, body: p.body, tag: `sholat-${date}-${PK[i]}-pre`, adzan: false, t: Date.now() };
