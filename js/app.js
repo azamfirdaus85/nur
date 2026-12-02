@@ -588,6 +588,68 @@ $('#push').onchange=async e=>{
     toast('Gagal mengaktifkan: '+(err&&err.message?err.message:'coba lagi'));
   }
 };
+/* ================= Tes notifikasi & status (tanpa sandi) ================= */
+async function pushStatusText(){
+  if(NATIVE)return '';
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  if(!pushOK)return '⚠️ Perangkat ini belum mendukung notifikasi server'+(ios?'. Di iPhone, pasang aplikasi ke layar utama dulu.':'.');
+  if(!ls.get('push',false))return 'Notifikasi server belum diaktifkan.';
+  if(Notification.permission!=='granted')return '⚠️ Izin notifikasi belum diberikan di browser.';
+  try{
+    const s=await getSub(false);
+    if(!s)return '⚠️ Perangkat belum terdaftar. Matikan lalu nyalakan lagi notifikasi server.';
+    const j=await jpost('api/test','POST',{endpoint:s.endpoint,mode:'status'});
+    return j.registered?'✅ Notifikasi server aktif di perangkat ini.':'⚠️ Perangkat belum terdaftar di server. Matikan lalu nyalakan lagi notifikasi server.';
+  }catch(e){return navigator.onLine?'⚠️ Tidak bisa menghubungi server.':'Sedang offline, status tidak bisa dicek.'}
+}
+async function pushStatusRender(){
+  const p=$('#pushStatus');if(!p)return;
+  const t=await pushStatusText();
+  p.textContent=t;p.hidden=!t;
+}
+async function testNotif(){
+  if(NATIVE){
+    try{
+      let perm=await LN.checkPermissions();if(perm.display!=='granted')perm=await LN.requestPermissions();
+      if(perm.display!=='granted'){toast('Izin notifikasi belum diberikan.');return}
+      await nativeChannels();
+      await LN.schedule({notifications:[{id:1,title:'🔔 Tes notifikasi · Nur Harian',body:'Berhasil! Notifikasi sudah aktif di HP ini. 🤍',channelId:'sholat',schedule:{at:new Date(Date.now()+2000)}}]});
+      toast('Tes dikirim. Notifikasi muncul sebentar lagi.');
+    }catch(e){toast('Gagal: '+((e&&e.message)||'coba lagi'))}
+    return;
+  }
+  if(!pushOK){toast('Perangkat ini belum mendukung notifikasi server.');return}
+  if(!ls.get('push',false)){toast('Nyalakan dulu "Notifikasi walau aplikasi tertutup".');return}
+  if(!navigator.onLine){toast('Perlu internet untuk tes.');return}
+  const btn=$('#testNotif');if(btn)btn.disabled=true;
+  try{
+    const s=await getSub(false);
+    if(!s)throw new Error('Perangkat belum terdaftar');
+    if(placeTz)await pushSend(s); // pastikan terdaftar dengan data terbaru
+    await jpost('api/test','POST',{endpoint:s.endpoint,mode:'send'});
+    toast('Tes dikirim. Notifikasi muncul beberapa detik lagi.');
+  }catch(e){
+    const m=String((e&&e.message)||e);
+    toast(m.includes('429')?'Tunggu sebentar sebelum tes lagi.':m.includes('410')||m.includes('404')?'Perangkat belum terdaftar. Matikan lalu nyalakan lagi notifikasi server.':'Gagal mengirim tes: '+m);
+  }
+  if(btn)btn.disabled=false;
+  pushStatusRender();
+}
+{
+  const t=$('#testAdzan');
+  if(t){
+    const btn=document.createElement('button');
+    btn.className='btn ghost sm';btn.id='testNotif';btn.textContent='🔔 Tes notifikasi';
+    btn.onclick=testNotif;
+    t.parentNode.insertBefore(btn,t.nextSibling);
+    const st=document.createElement('p');
+    st.id='pushStatus';st.className='mut small';st.hidden=true;
+    t.closest('.card').appendChild(st);
+    const prev=$('#push').onchange;
+    $('#push').onchange=async e=>{await prev(e);pushStatusRender()};
+    setTimeout(pushStatusRender,1500);
+  }
+}
 function adzanFromPush(t,k){
   if(!$('#adzan').checked||!t||Date.now()-t>15*60000||Date.now()-lastAdz<5*60000)return;
   playAdzan(k);
